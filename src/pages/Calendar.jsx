@@ -157,6 +157,7 @@ export default function Calendar() {
           </div>
         )}
 
+        <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl bg-white p-4 shadow dark:bg-slate-800 sm:p-6">
           {loading && (
             <div className="mb-5 space-y-3" aria-label="Loading calendar">
@@ -218,6 +219,7 @@ export default function Calendar() {
                       type="button"
                       key={key}
                       aria-label={`Select ${formatDate(date)}`}
+                      aria-pressed={isSelected}
                       onClick={() => setSelectedDate(date)}
                       className={`relative flex min-h-12 flex-col items-center justify-center rounded-lg text-sm transition sm:min-h-16 ${
                         isSelected
@@ -253,6 +255,7 @@ export default function Calendar() {
           </div>
         </section>
 
+        <div className="space-y-6">
         <section className="rounded-2xl bg-white p-5 shadow dark:bg-slate-800 sm:p-6">
               <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-100">
                 {formatDate(selectedDate)}
@@ -334,6 +337,8 @@ export default function Calendar() {
                 </div>
               </section>
             ) : null}
+        </div>
+        </div>
       </div>
     </div>
   );
