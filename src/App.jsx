@@ -185,14 +185,14 @@ export default function App() {
               Home
             </Link>
 
+            <DesktopCalendarLink />
+
             <Link
               to="/adddata"
               className="text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:text-indigo-600 sm:text-base"
             >
               Add Data
             </Link>
-
-            <DesktopCalendarLink />
 
             <Link to="/ai" className="text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:text-indigo-600 sm:text-base" > AI Assistant </Link>
 
