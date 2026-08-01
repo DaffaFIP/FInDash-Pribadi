@@ -221,14 +221,14 @@ export default function IncomeList({ user }) {
             </div>
             </div>
 
-          <div className="sm:hidden space-y-3">
+          <div className="sm:hidden space-y-2">
             {currentData.length > 0 ? (
               currentData.map((item) => (
                 <div
                   key={item.id}
-                  className={`rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-700/50 p-4 ${item._pending ? "opacity-60" : ""}`}
+                  className={`rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-700/50 p-3 ${item._pending ? "opacity-60" : ""}`}
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium dark:text-slate-100 truncate">
                         {item.title}
@@ -237,14 +237,12 @@ export default function IncomeList({ user }) {
                         {item.Date?.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
                       </p>
                     </div>
-                    <div className="text-right shrink-0">
-                      <p className="font-semibold text-green-600 dark:text-green-400">
-                        +{currency(item.amount)}
-                      </p>
-                    </div>
+                    <p className="shrink-0 font-semibold text-green-600 dark:text-green-400">
+                      +{currency(item.amount)}
+                    </p>
                   </div>
                   {user && (
-                    <div className="mt-3 flex justify-end gap-2">
+                    <div className="mt-1.5 flex justify-end gap-1.5">
                       <button
                         onClick={() => {
                           setEditData({
@@ -253,18 +251,18 @@ export default function IncomeList({ user }) {
                           });
                           setIsEditOpen(true);
                         }}
-                        className="rounded-lg bg-blue-500/10 p-2 text-blue-500 transition hover:bg-blue-500 hover:text-white"
+                        className="rounded-lg bg-blue-500/10 p-1.5 text-blue-500 transition hover:bg-blue-500 hover:text-white"
                       >
-                        <SquarePen size={18} />
+                        <SquarePen size={15} />
                       </button>
                       <button
                         onClick={() => {
                           setDeleteId(item.id);
                           setIsDeleteOpen(true);
                         }}
-                        className="rounded-lg bg-red-500/10 p-2 text-red-500 transition hover:bg-red-500 hover:text-white"
+                        className="rounded-lg bg-red-500/10 p-1.5 text-red-500 transition hover:bg-red-500 hover:text-white"
                       >
-                        <Trash2 size={18} />
+                        <Trash2 size={15} />
                       </button>
                     </div>
                   )}

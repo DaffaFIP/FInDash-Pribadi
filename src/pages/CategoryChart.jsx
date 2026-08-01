@@ -11,6 +11,7 @@ import {
 } from "recharts";
 
 import { useFirestore } from "../context/FirestoreContext";
+import { todayWIB } from "../utils/time";
 
 export default function CategoryChart() {
   const { expense, mastercategory } = useFirestore();
@@ -39,7 +40,7 @@ export default function CategoryChart() {
       return day;
     };
 
-    const today = toDayStart(new Date());
+    const today = toDayStart(todayWIB());
 
     const isWithinDayRange = (item, daysBack) => {
       if (!item.Date) return false;
@@ -76,7 +77,7 @@ export default function CategoryChart() {
     };
 
     if (filter === "30days") {
-      const today = toDayStart(new Date());
+      const today = toDayStart(todayWIB());
       const rangeStart = new Date(today);
       rangeStart.setDate(today.getDate() - 30);
 

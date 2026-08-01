@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useFirestore } from "../context/FirestoreContext";
+import { todayWIB } from "../utils/time";
 
 export default function Header() {
   const { expense } = useFirestore();
@@ -10,7 +11,7 @@ export default function Header() {
   const monthName = new Date().toLocaleDateString("en-US", { month: "long" });
 
   const currentMonthExpenses = useMemo(() => {
-    const now = new Date();
+    const now = todayWIB();
     const currentMonth = now.getMonth();
     const currentYear = now.getFullYear();
     return expenses.filter((item) => {

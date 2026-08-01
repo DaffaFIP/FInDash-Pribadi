@@ -115,7 +115,11 @@ export default function ExpenseList({ user }) {
   }, [expenses, searchTerm, startDate, endDate, selectedCategory]);
 
   const sortedExpenses = useMemo(() => {
-    if (!sortDirection) return filteredExpenses;
+    if (!sortDirection) {
+      return [...filteredExpenses].sort(
+        (a, b) => (b.Date?.getTime?.() || 0) - (a.Date?.getTime?.() || 0)
+      );
+    }
     return [...filteredExpenses].sort((a, b) => {
       const diff = Number(a.amount) - Number(b.amount);
       return sortDirection === "asc" ? diff : -diff;
@@ -266,14 +270,14 @@ export default function ExpenseList({ user }) {
             </div>
             </div>
 
-          <div className="sm:hidden space-y-3">
+          <div className="sm:hidden space-y-2">
             {currentData.length > 0 ? (
               currentData.map((item) => (
                 <div
                   key={item.id}
-                  className={`rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-700/50 p-4 ${item._pending ? "opacity-60" : ""}`}
+                  className={`rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-700/50 p-3 ${item._pending ? "opacity-60" : ""}`}
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium dark:text-slate-100 truncate">
                         {item.title}
@@ -281,43 +285,43 @@ export default function ExpenseList({ user }) {
                       <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
                         {item.Date?.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
                       </p>
-                      {item.category && (
-                        <span className="mt-1.5 inline-block rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs text-slate-600 dark:text-slate-300">
-                          {item.category}
-                        </span>
-                      )}
                     </div>
-                    <div className="text-right shrink-0">
-                      <p className="font-semibold text-red-600 dark:text-red-400">
-                        -{currency(item.amount)}
-                      </p>
-                    </div>
+                    <p className="shrink-0 font-semibold text-red-600 dark:text-red-400">
+                      -{currency(item.amount)}
+                    </p>
                   </div>
-                  {user && (
-                    <div className="mt-3 flex justify-end gap-2">
-                      <button
-                        onClick={() => {
-                          setEditData({
-                            ...item,
-                            Date: item.Date?.toISOString().split("T")[0],
-                          });
-                          setIsEditOpen(true);
-                        }}
-                        className="rounded-lg bg-blue-500/10 p-2 text-blue-500 transition hover:bg-blue-500 hover:text-white"
-                      >
-                        <SquarePen size={18} />
-                      </button>
-                      <button
-                        onClick={() => {
-                          setDeleteId(item.id);
-                          setIsDeleteOpen(true);
-                        }}
-                        className="rounded-lg bg-red-500/10 p-2 text-red-500 transition hover:bg-red-500 hover:text-white"
-                      >
-                        <Trash2 size={18} />
-                      </button>
-                    </div>
-                  )}
+                  <div className="mt-1.5 flex items-center justify-between">
+                    {item.category ? (
+                      <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs text-slate-600 dark:text-slate-300">
+                        {item.category}
+                      </span>
+                    ) : <span />}
+                    {user && (
+                      <div className="flex gap-1.5">
+                        <button
+                          onClick={() => {
+                            setEditData({
+                              ...item,
+                              Date: item.Date?.toISOString().split("T")[0],
+                            });
+                            setIsEditOpen(true);
+                          }}
+                          className="rounded-lg bg-blue-500/10 p-1.5 text-blue-500 transition hover:bg-blue-500 hover:text-white"
+                        >
+                          <SquarePen size={15} />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setDeleteId(item.id);
+                            setIsDeleteOpen(true);
+                          }}
+                          className="rounded-lg bg-red-500/10 p-1.5 text-red-500 transition hover:bg-red-500 hover:text-white"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))
             ) : (

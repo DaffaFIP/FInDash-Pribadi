@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useFirestore } from "../context/FirestoreContext";
 import SuccessModal from "./SuccessModal";
+import { todayWIB } from "../utils/time";
 
 export default function AddTransaction() {
 
-  const today = new Date()
+  const today = todayWIB()
     .toISOString()
     .split("T")[0];
 

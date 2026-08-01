@@ -8,6 +8,7 @@ import {
 } from "recharts";
 
 import { useFirestore } from "../context/FirestoreContext";
+import { todayWIB } from "../utils/time";
 
 export default function Doughnut() {
 
@@ -42,7 +43,7 @@ export default function Doughnut() {
 
 
     // use real time for production
-    const today = toDayStart(new Date());
+    const today = toDayStart(todayWIB());
 
     // use fixed date for testing so data doesn't change daily
     // const today = toDayStart(new Date(2026, 4, 14));
@@ -249,6 +250,8 @@ export default function Doughnut() {
                 paddingAngle={2}
                 strokeWidth={0}
                 isAnimationActive={false}
+                startAngle={90}
+                endAngle={-270}
               >
                 {doughnutData.map((entry, i) => (
                     <Cell key={i} fill={`url(#${uid}-doughnut-grad-${i})`} />
@@ -278,14 +281,17 @@ export default function Doughnut() {
                 const cx = 140, cy = 140;
                 const innerR = 70, outerR = 120;
                 const midR = innerR + (outerR - innerR) / 2;
+                const paddingAngle = 2;
+                const N = doughnutData.length;
+                const totalContentAngle = 360 - N * paddingAngle;
                 let accumulated = 0;
                 return doughnutData.map((item) => {
-                  const angle = (item.amount / total) * 360;
-                  const midAngle = accumulated + angle / 2;
-                  accumulated += angle;
-                  const rad = -midAngle * (Math.PI / 180);
+                  const contentAngle = (item.amount / total) * totalContentAngle;
+                  const midAngle = accumulated + contentAngle / 2;
+                  accumulated += contentAngle + paddingAngle;
+                  const rad = (90 - midAngle) * (Math.PI / 180);
                   const x = cx + midR * Math.cos(rad);
-                  const y = cy + midR * Math.sin(rad);
+                  const y = cy - midR * Math.sin(rad);
                   const iconName = categoryIcons[item.label];
                   if (!iconName) return null;
                   return (
@@ -295,7 +301,6 @@ export default function Doughnut() {
                       style={{
                         left: x, top: y,
                         transform: "translate(-50%, -50%)",
-                        border: "1.5px solid white",
                       }}
                     >
                       <i className={`fa-solid fa-${iconName} text-white`} style={{ fontSize: 11 }} aria-hidden="true" />

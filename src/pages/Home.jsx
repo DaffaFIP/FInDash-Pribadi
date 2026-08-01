@@ -13,7 +13,6 @@ export default function Home({ user }) {
     { value: "overview", label: "Overview" },
     { value: "expense", label: "Expense" },
     { value: "income", label: "Income" },
-    { value: "trends", label: "Trends" },
   ];
 
   return (
@@ -41,12 +40,12 @@ export default function Home({ user }) {
             <>
               <Header />
               <FinanceChart />
+              <CategoryChart />
               <Doughnut />
             </>
           )}
           {activeTab === "expense" && <ExpenseList user={user} />}
           {activeTab === "income" && <IncomeList user={user} />}
-          {activeTab === "trends" && <CategoryChart />}
         </div>
 
         <div className="hidden md:block space-y-6">

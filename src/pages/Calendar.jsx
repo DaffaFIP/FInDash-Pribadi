@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useFirestore } from "../context/FirestoreContext";
+import { todayWIB } from "../utils/time";
 
 const dateKey = (date) => {
   const year = date.getFullYear();
@@ -44,7 +45,7 @@ const formatShort = (value) => {
 
 export default function Calendar() {
   const { expense, income } = useFirestore();
-  const today = new Date();
+  const today = todayWIB();
   const [selectedDate, setSelectedDate] = useState(
     new Date(today.getFullYear(), today.getMonth(), today.getDate())
   );
@@ -146,7 +147,7 @@ export default function Calendar() {
   };
 
   const jumpToToday = () => {
-    const current = new Date();
+    const current = todayWIB();
     const localToday = new Date(
       current.getFullYear(),
       current.getMonth(),
