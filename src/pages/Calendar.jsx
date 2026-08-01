@@ -30,6 +30,18 @@ const formatShortDate = (date) =>
     year: "numeric",
   });
 
+const formatShort = (value) => {
+  const abs = Math.abs(value);
+  const sign = value < 0 ? "-" : "";
+  if (abs >= 1000000) {
+    return `${sign}${(abs / 1000000).toLocaleString("id-ID", { maximumFractionDigits: 1 })}jt`;
+  }
+  if (abs >= 1000) {
+    return `${sign}${(abs / 1000).toLocaleString("id-ID", { maximumFractionDigits: 1 })}rb`;
+  }
+  return `${sign}${abs}`;
+};
+
 export default function Calendar() {
   const { expense, income } = useFirestore();
   const today = new Date();
@@ -88,6 +100,20 @@ export default function Calendar() {
     });
   }, [visibleMonth]);
 
+  const dayTotals = useMemo(() => {
+    const totals = {};
+    for (const [key, recs] of Object.entries(recordsByDate)) {
+      let exp = 0;
+      let inc = 0;
+      for (const r of recs) {
+        if (r.type === "expense") exp += r.amount;
+        else inc += r.amount;
+      }
+      totals[key] = { expense: exp, income: inc, count: recs.length };
+    }
+    return totals;
+  }, [recordsByDate]);
+
   const selectedRecords = recordsByDate[dateKey(selectedDate)] || [];
   const expenseTotal = selectedRecords
     .filter((record) => record.type === "expense")
@@ -133,24 +159,6 @@ export default function Calendar() {
   return (
     <div className="min-h-screen bg-slate-100 p-3 dark:bg-slate-900 sm:p-6">
       <div className="mx-auto max-w-6xl space-y-6">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100">
-              Calendar
-            </h1>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Track your daily expenses and income.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={jumpToToday}
-            className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm font-medium text-indigo-600 transition hover:bg-indigo-50 dark:border-indigo-500/40 dark:bg-slate-800 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
-          >
-            Jump to today
-          </button>
-        </div>
-
         {error && (
           <div className="rounded-2xl bg-red-50 p-4 text-center text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400">
             {error}
@@ -162,11 +170,11 @@ export default function Calendar() {
           {loading && (
             <div className="mb-5 space-y-3" aria-label="Loading calendar">
               <div className="h-8 w-40 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
-              <div className="grid grid-cols-7 gap-2">
+              <div className="grid grid-cols-7 gap-1.5">
                 {Array.from({ length: 7 }, (_, index) => (
                   <div
                     key={index}
-                    className="h-4 animate-pulse rounded bg-slate-200 dark:bg-slate-700"
+                    className="h-16 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700"
                   />
                 ))}
               </div>
@@ -206,13 +214,15 @@ export default function Calendar() {
                   "Sat",
                 ].map((day) => <span key={day}>{day}</span>)}
               </div>
-              <div className="grid grid-cols-7 gap-1 sm:gap-2">
+              <div className="grid grid-cols-7 gap-1 md:gap-1.5">
                 {calendarCells.map((date) => {
                   const inMonth = date.getMonth() === visibleMonth.getMonth();
                   const key = dateKey(date);
-                  const dayRecords = recordsByDate[key] || [];
                   const isSelected = key === dateKey(selectedDate);
                   const isToday = key === dateKey(today);
+                  const totals = dayTotals[key];
+                  const hasExp = totals && totals.expense > 0;
+                  const hasInc = totals && totals.income > 0;
 
                   return inMonth ? (
                     <button
@@ -221,29 +231,37 @@ export default function Calendar() {
                       aria-label={`Select ${formatDate(date)}`}
                       aria-pressed={isSelected}
                       onClick={() => setSelectedDate(date)}
-                      className={`relative flex min-h-12 flex-col items-center justify-center rounded-lg text-sm transition sm:min-h-16 ${
+                      className={`relative flex min-h-[3.5rem] flex-col justify-between overflow-hidden rounded-lg p-1 text-left text-[11px] transition md:min-h-0 md:aspect-square md:p-1.5 md:text-xs ${
                         isSelected
-                          ? "bg-indigo-600 font-semibold text-white shadow"
-                          : "text-slate-700 hover:bg-indigo-50 dark:text-slate-200 dark:hover:bg-slate-700"
-                      } ${isToday && !isSelected ? "ring-2 ring-indigo-400 ring-inset" : ""}`}
+                          ? "ring-2 ring-indigo-600 bg-indigo-50 dark:bg-indigo-500/10"
+                          : "bg-slate-50 dark:bg-slate-900/40 hover:ring-1 hover:ring-slate-300 dark:hover:ring-slate-600"
+                      } ${isToday && !isSelected ? "ring-2 ring-indigo-400 ring-offset-1 dark:ring-offset-slate-800" : ""}`}
                     >
-                      {date.getDate()}
-                      <span className="mt-1 flex h-1.5 gap-1">
-                        {dayRecords.some((record) => record.type === "expense") && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-                        )}
-                        {dayRecords.some((record) => record.type === "income") && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
-                        )}
+                      <span className={`text-xs font-medium ${isSelected ? "text-indigo-600 dark:text-indigo-300" : "text-slate-600 dark:text-slate-400"}`}>
+                        {date.getDate()}
                       </span>
+                      {(hasExp || hasInc) && (
+                        <div className="mt-auto flex flex-col gap-0 font-mono text-[9px] leading-tight tabular-nums md:text-[10px] md:gap-0.5">
+                          {hasExp && (
+                            <span className="text-red-600 dark:text-red-400">
+                              {formatShort(-totals.expense)}
+                            </span>
+                          )}
+                          {hasInc && (
+                            <span className="text-green-600 dark:text-green-400">
+                              +{formatShort(totals.income)}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </button>
                   ) : (
                     <div
                       key={key}
-                      className="flex min-h-12 items-center justify-center rounded-lg bg-slate-50 text-sm text-slate-300 dark:bg-slate-900/40 dark:text-slate-600 sm:min-h-16"
+                      className="flex min-h-[3.5rem] flex-col rounded-lg bg-slate-100/50 p-1 text-left text-[11px] text-slate-300 dark:bg-slate-900/20 dark:text-slate-600 md:min-h-0 md:aspect-square md:p-1.5 md:text-xs"
                       aria-hidden="true"
                     >
-                      {date.getDate()}
+                      <span className="text-xs">{date.getDate()}</span>
                     </div>
                   );
                 })}
@@ -257,10 +275,21 @@ export default function Calendar() {
 
         <div className="space-y-6">
         <section className="rounded-2xl bg-white p-5 shadow dark:bg-slate-800 sm:p-6">
-              <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-100">
-                {formatDate(selectedDate)}
-              </h2>
-              <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-100">
+                  {formatDate(selectedDate)}
+                </h2>
+                {dateKey(selectedDate) !== dateKey(today) && (
+                  <button
+                    type="button"
+                    onClick={jumpToToday}
+                    className="shrink-0 rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-medium text-indigo-600 transition hover:bg-indigo-50 dark:border-indigo-500/40 dark:bg-slate-800 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+                  >
+                    Jump to today
+                  </button>
+                )}
+              </div>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl bg-red-50 p-4 dark:bg-red-900/20">
                   <p className="text-sm text-red-600 dark:text-red-400">Expenses</p>
                   <p className="mt-1 text-xl font-semibold text-red-700 dark:text-red-300">-{formatCurrency(expenseTotal)}</p>
@@ -268,12 +297,6 @@ export default function Calendar() {
                 <div className="rounded-xl bg-green-50 p-4 dark:bg-green-900/20">
                   <p className="text-sm text-green-600 dark:text-green-400">Income</p>
                   <p className="mt-1 text-xl font-semibold text-green-700 dark:text-green-300">+{formatCurrency(incomeTotal)}</p>
-                </div>
-                <div className="rounded-xl bg-indigo-50 p-4 dark:bg-indigo-900/20">
-                  <p className="text-sm text-indigo-600 dark:text-indigo-400">Net</p>
-                  <p className={`mt-1 text-xl font-semibold ${incomeTotal - expenseTotal >= 0 ? "text-indigo-700 dark:text-indigo-300" : "text-red-700 dark:text-red-300"}`}>
-                    {incomeTotal - expenseTotal >= 0 ? "+" : "-"}{formatCurrency(Math.abs(incomeTotal - expenseTotal))}
-                  </p>
                 </div>
               </div>
         </section>

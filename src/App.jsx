@@ -165,12 +165,12 @@ export default function App() {
           }
 `}
       >
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex w-full flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
 
           {/* Logo */}
           <Link
             to="/"
-            className="text-center text-xl font-bold text-indigo-600 sm:text-2xl"
+            className="text-xl font-bold text-indigo-600 sm:text-2xl"
           >
             FinanceApp
           </Link>
