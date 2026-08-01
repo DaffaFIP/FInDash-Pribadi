@@ -10,6 +10,7 @@ import Home from './pages/Home'
 import AddData from './pages/AddData'
 import Login from './pages/Login'
 import AIChat from './pages/AIChat'
+import Calendar from './pages/Calendar'
 import ProtectedRoute from "./pages/ProtectedRoute";
 import ErrorBoundary from "./pages/ErrorBoundary";
 import { FirestoreProvider, useFirestore } from "./context/FirestoreContext";
@@ -41,6 +42,7 @@ function MobileHeader({ user }) {
   const titleMap = {
     "/home": "Dashboard",
     "/adddata": "Add Transaction",
+    "/calendar": "Calendar",
     "/ai": "AI Assistant",
     "/login": "Profile",
   };
@@ -172,6 +174,13 @@ export default function App() {
               Add Data
             </Link>
 
+            <Link
+              to="/calendar"
+              className="text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:text-indigo-600 sm:text-base"
+            >
+              Calendar
+            </Link>
+
             <Link to="/ai" className="text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:text-indigo-600 sm:text-base" > AI Assistant </Link>
 
             <Link
@@ -216,6 +225,15 @@ export default function App() {
           element={
             <ProtectedRoute user={user}>
               <AddData />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/calendar"
+          element={
+            <ProtectedRoute user={user}>
+              <Calendar />
             </ProtectedRoute>
           }
         />

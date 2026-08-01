@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { Home, Plus, MessageSquare, User } from "lucide-react";
+import { Home, Plus, CalendarDays, MessageSquare, User } from "lucide-react";
 
 export default function MobileBottomNav() {
   const location = useLocation();
@@ -35,6 +35,19 @@ export default function MobileBottomNav() {
             >
               <Home size={22} fill={isActive("/home") ? "currentColor" : "none"} strokeWidth={2} />
               <span className="text-[10px] font-medium">Home</span>
+            </Link>
+
+            {/* Calendar */}
+            <Link
+              to="/calendar"
+              className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full pt-2 transition ${
+                isActive("/calendar")
+                  ? "text-indigo-600 dark:text-indigo-400"
+                  : "text-slate-400 dark:text-slate-500"
+              }`}
+            >
+              <CalendarDays size={22} fill={isActive("/calendar") ? "currentColor" : "none"} strokeWidth={2} />
+              <span className="text-[10px] font-medium">Calendar</span>
             </Link>
 
             {/* Add (FAB) */}
