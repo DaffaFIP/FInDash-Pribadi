@@ -109,10 +109,10 @@ export default function Calendar() {
       1
     );
     const selectedDay = selectedDate.getDate();
-    const nextDay = Math.min(
-      selectedDay,
-      daysInMonth(nextMonth.getFullYear(), nextMonth.getMonth())
-    );
+    const nextDay = selectedDay <= daysInMonth(
+      nextMonth.getFullYear(),
+      nextMonth.getMonth()
+    ) ? selectedDay : 1;
     setVisibleMonth(nextMonth);
     setSelectedDate(
       new Date(nextMonth.getFullYear(), nextMonth.getMonth(), nextDay)
@@ -157,21 +157,21 @@ export default function Calendar() {
           </div>
         )}
 
-        {loading ? (
-          <div className="space-y-4 rounded-2xl bg-white p-6 shadow dark:bg-slate-800">
-            <div className="h-8 w-40 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
-            <div className="grid grid-cols-7 gap-2">
-              {Array.from({ length: 42 }, (_, index) => (
-                <div
-                  key={index}
-                  className="h-10 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700 sm:h-14"
-                />
-              ))}
+        <section className="rounded-2xl bg-white p-4 shadow dark:bg-slate-800 sm:p-6">
+          {loading && (
+            <div className="mb-5 space-y-3" aria-label="Loading calendar">
+              <div className="h-8 w-40 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+              <div className="grid grid-cols-7 gap-2">
+                {Array.from({ length: 7 }, (_, index) => (
+                  <div
+                    key={index}
+                    className="h-4 animate-pulse rounded bg-slate-200 dark:bg-slate-700"
+                  />
+                ))}
+              </div>
             </div>
-          </div>
-        ) : (
-          <>
-            <section className="rounded-2xl bg-white p-4 shadow dark:bg-slate-800 sm:p-6">
+          )}
+          <div className="rounded-xl">
               <div className="mb-5 flex items-center justify-between">
                 <button
                   type="button"
@@ -236,7 +236,13 @@ export default function Calendar() {
                       </span>
                     </button>
                   ) : (
-                    <div key={key} className="min-h-12 rounded-lg sm:min-h-16" aria-hidden="true" />
+                    <div
+                      key={key}
+                      className="flex min-h-12 items-center justify-center rounded-lg bg-slate-50 text-sm text-slate-300 dark:bg-slate-900/40 dark:text-slate-600 sm:min-h-16"
+                      aria-hidden="true"
+                    >
+                      {date.getDate()}
+                    </div>
                   );
                 })}
               </div>
@@ -244,9 +250,10 @@ export default function Calendar() {
                 <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-red-500" />Expense</span>
                 <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-green-500" />Income</span>
               </div>
-            </section>
+          </div>
+        </section>
 
-            <section className="rounded-2xl bg-white p-5 shadow dark:bg-slate-800 sm:p-6">
+        <section className="rounded-2xl bg-white p-5 shadow dark:bg-slate-800 sm:p-6">
               <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-100">
                 {formatDate(selectedDate)}
               </h2>
@@ -266,13 +273,21 @@ export default function Calendar() {
                   </p>
                 </div>
               </div>
-            </section>
+        </section>
 
-            {selectedRecords.length === 0 ? (
+        {loading && (
+          <div className="space-y-3 rounded-2xl bg-white p-4 shadow dark:bg-slate-800 sm:p-6" aria-label="Loading transactions">
+            <div className="h-5 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+            <div className="h-12 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
+            <div className="h-12 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
+          </div>
+        )}
+
+        {selectedRecords.length === 0 && !loading ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
                 No transactions for this date.
               </div>
-            ) : (
+            ) : selectedRecords.length > 0 ? (
               <section className="rounded-2xl bg-white p-4 shadow dark:bg-slate-800 sm:p-6">
                 <div className="hidden overflow-x-auto md:block">
                   <table className="w-full border-collapse">
@@ -318,9 +333,7 @@ export default function Calendar() {
                   ))}
                 </div>
               </section>
-            )}
-          </>
-        )}
+            ) : null}
       </div>
     </div>
   );
