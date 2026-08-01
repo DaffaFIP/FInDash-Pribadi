@@ -71,6 +71,24 @@ function MobileHeader({ user }) {
   );
 }
 
+function DesktopCalendarLink() {
+  const location = useLocation();
+  const isActive = location.pathname === "/calendar";
+
+  return (
+    <Link
+      to="/calendar"
+      className={`text-sm font-medium transition sm:text-base ${
+        isActive
+          ? "text-indigo-600 dark:text-indigo-400"
+          : "text-slate-700 dark:text-slate-300 hover:text-indigo-600"
+      }`}
+    >
+      Calendar
+    </Link>
+  );
+}
+
 export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -174,12 +192,7 @@ export default function App() {
               Add Data
             </Link>
 
-            <Link
-              to="/calendar"
-              className="text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:text-indigo-600 sm:text-base"
-            >
-              Calendar
-            </Link>
+            <DesktopCalendarLink />
 
             <Link to="/ai" className="text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:text-indigo-600 sm:text-base" > AI Assistant </Link>
 
