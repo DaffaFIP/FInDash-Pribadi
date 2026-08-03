@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import Spinner from "../components/Spinner";
 
 export default function EditModal({
     isOpen,
@@ -9,6 +10,7 @@ export default function EditModal({
     type = "expense",
   }) {
     const [isClosing, setIsClosing] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
     const prevOpen = useRef(isOpen);
 
     useEffect(() => {
@@ -30,6 +32,16 @@ export default function EditModal({
         [e.target.name]:
           e.target.value,
       });
+    };
+
+    const handleSave = async () => {
+      if (submitting) return;
+      setSubmitting(true);
+      try {
+        await handleUpdate();
+      } finally {
+        setSubmitting(false);
+      }
     };
 
     return (
@@ -108,16 +120,19 @@ export default function EditModal({
                 onClick={() =>
                   setIsEditOpen(false)
                 }
-                className="rounded-lg bg-slate-300 dark:bg-slate-600 dark:text-slate-200 px-4 py-2"
+                disabled={submitting}
+                className="rounded-lg bg-slate-300 dark:bg-slate-600 dark:text-slate-200 px-4 py-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancel
               </button>
 
               <button
-                onClick={handleUpdate}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-white"
+                onClick={handleSave}
+                disabled={submitting}
+                className="rounded-lg bg-indigo-600 px-4 py-2 text-white disabled:cursor-not-allowed disabled:opacity-50 flex items-center gap-2"
               >
-                Save
+                {submitting && <Spinner size={16} />}
+                {submitting ? "Saving..." : "Save"}
               </button>
 
             </div>

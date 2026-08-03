@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Spinner from "../components/Spinner";
 
 const ICONS = [
   "utensils", "coffee", "cake", "burger", "carrot", "apple-whole", "egg", "fish",
@@ -12,8 +13,19 @@ const ICONS = [
 
 export default function EditCategory({ isOpen, editData, setEditData, onClose, onSave }) {
   const [search, setSearch] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   if (!isOpen) return null;
+
+  const handleSave = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await onSave();
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const filtered = ICONS.filter((icon) =>
     icon.toLowerCase().includes(search.toLowerCase())
@@ -144,15 +156,18 @@ export default function EditCategory({ isOpen, editData, setEditData, onClose, o
             <div className="flex justify-end gap-2">
               <button
                 onClick={onClose}
-                className="rounded-lg bg-slate-200 dark:bg-slate-600 dark:text-slate-200 px-4 py-2 hover:bg-slate-300 dark:hover:bg-slate-500"
+                disabled={submitting}
+                className="rounded-lg bg-slate-200 dark:bg-slate-600 dark:text-slate-200 px-4 py-2 hover:bg-slate-300 dark:hover:bg-slate-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-slate-200 dark:disabled:hover:bg-slate-600"
               >
                 Cancel
               </button>
               <button
-                onClick={onSave}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700"
+                onClick={handleSave}
+                disabled={submitting}
+                className="rounded-lg bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-indigo-600 flex items-center gap-2"
               >
-                Save
+                {submitting && <Spinner size={16} />}
+                {submitting ? "Saving..." : "Save"}
               </button>
             </div>
           </div>

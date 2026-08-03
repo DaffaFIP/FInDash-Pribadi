@@ -1,10 +1,24 @@
+import { useState } from "react";
+import Spinner from "../components/Spinner";
+
 export default function DeleteModal({
     isOpen,
     setIsDeleteOpen,
     confirmDelete,
   }) {
-  
+    const [submitting, setSubmitting] = useState(false);
+
     if (!isOpen) return null;
+
+    const handleConfirm = async () => {
+      if (submitting) return;
+      setSubmitting(true);
+      try {
+        await confirmDelete();
+      } finally {
+        setSubmitting(false);
+      }
+    };
   
     return (
       <>
@@ -40,16 +54,19 @@ export default function DeleteModal({
               onClick={() =>
                 setIsDeleteOpen(false)
               }
-              className="rounded-lg bg-slate-200 dark:bg-slate-600 dark:text-slate-200 px-4 py-2 hover:bg-slate-300 dark:hover:bg-slate-500"
+              disabled={submitting}
+              className="rounded-lg bg-slate-200 dark:bg-slate-600 dark:text-slate-200 px-4 py-2 hover:bg-slate-300 dark:hover:bg-slate-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-slate-200 dark:disabled:hover:bg-slate-600"
             >
               Cancel
             </button>
-  
+
             <button
-              onClick={confirmDelete}
-              className="rounded-lg bg-red-500 px-4 py-2 text-white hover:bg-red-600"
+              onClick={handleConfirm}
+              disabled={submitting}
+              className="rounded-lg bg-red-500 px-4 py-2 text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-red-500 flex items-center gap-2"
             >
-              Delete
+              {submitting && <Spinner size={16} />}
+              {submitting ? "Deleting..." : "Delete"}
             </button>
   
           </div>

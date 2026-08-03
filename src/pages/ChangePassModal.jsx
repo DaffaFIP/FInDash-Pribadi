@@ -4,6 +4,7 @@ import {
   reauthenticateWithCredential,
   EmailAuthProvider,
 } from "firebase/auth";
+import Spinner from "../components/Spinner";
 
 export default function ChangePassModal({ isOpen, onClose, user, onSuccess }) {
   const [currentPw, setCurrentPw] = useState("");
@@ -129,8 +130,9 @@ export default function ChangePassModal({ isOpen, onClose, user, onSuccess }) {
               <button
                 type="submit"
                 disabled={loading}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-white disabled:opacity-50"
+                className="rounded-lg bg-indigo-600 px-4 py-2 text-white disabled:opacity-50 flex items-center gap-2"
               >
+                {loading && <Spinner size={16} />}
                 {loading ? "Updating..." : "Update Password"}
               </button>
             </div>

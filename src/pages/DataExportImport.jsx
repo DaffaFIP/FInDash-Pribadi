@@ -3,6 +3,7 @@ import { collection, query, where, getDocs, addDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import * as XLSX from "xlsx";
 import { Download, Upload } from "lucide-react";
+import Spinner from "../components/Spinner";
 
 export default function DataExportImport({ user, onSuccess, onError }) {
   const [exportLoading, setExportLoading] = useState(false);
@@ -123,7 +124,10 @@ export default function DataExportImport({ user, onSuccess, onError }) {
         className="w-full py-3 px-4 text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition disabled:opacity-50 disabled:cursor-not-allowed shadow flex items-center justify-center gap-2"
       >
         {exportLoading ? (
-          <span>Exporting...</span>
+          <span className="flex items-center justify-center gap-2">
+            <Spinner size={16} />
+            Exporting...
+          </span>
         ) : (
           <>
             <Download size={18} />
@@ -150,7 +154,10 @@ export default function DataExportImport({ user, onSuccess, onError }) {
         className="w-full py-3 px-4 text-white bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition disabled:opacity-50 disabled:cursor-not-allowed shadow flex items-center justify-center gap-2"
       >
         {importLoading ? (
-          <span>Importing...</span>
+          <span className="flex items-center justify-center gap-2">
+            <Spinner size={16} />
+            Importing...
+          </span>
         ) : (
           <>
             <Upload size={18} />

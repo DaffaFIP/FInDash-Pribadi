@@ -1,13 +1,17 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useFirestore } from "../context/FirestoreContext";
 import SuccessModal from "./SuccessModal";
+import Spinner from "../components/Spinner";
 import { todayWIB } from "../utils/time";
 
 export default function AddTransaction() {
 
-  const today = todayWIB()
-    .toISOString()
-    .split("T")[0];
+  const today = (() => {
+    const d = todayWIB();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${d.getFullYear()}-${m}-${day}`;
+  })();
 
   const [type, setType] = useState("expense");
 
@@ -39,9 +43,14 @@ export default function AddTransaction() {
   const categories = mastercategory.data;
   const catLoading = mastercategory.loading;
   const [showSuccess, setShowSuccess] = useState(false);
+  const submittingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
     try {
       const data = {
         title: form.title,
@@ -58,6 +67,9 @@ export default function AddTransaction() {
       setForm({ title: "", category: "", amount: "", Date: today });
     } catch (error) {
       console.log(error);
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
@@ -186,9 +198,11 @@ export default function AddTransaction() {
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-indigo-600 py-3.5 text-base font-medium text-white shadow-lg shadow-indigo-600/30 hover:bg-indigo-700 transition active:scale-[0.98] sm:py-3 sm:text-sm sm:font-normal sm:shadow-none"
+            disabled={submitting}
+            className="w-full rounded-xl bg-indigo-600 py-3.5 text-base font-medium text-white shadow-lg shadow-indigo-600/30 hover:bg-indigo-700 transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:py-3 sm:text-sm sm:font-normal sm:shadow-none flex items-center justify-center gap-2"
           >
-            Save
+            {submitting && <Spinner size={16} />}
+            {submitting ? "Saving..." : "Save"}
           </button>
 
         </form>
