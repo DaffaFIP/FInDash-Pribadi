@@ -43,6 +43,16 @@ export default function FinanceChart() {
       return itemDay >= rangeStart && itemDay <= today;
     };
 
+    if (filter === "thisMonth") {
+      return expenses.filter((item) => {
+        if (!item.Date) return false;
+        return (
+          item.Date.getMonth() === today.getMonth() &&
+          item.Date.getFullYear() === today.getFullYear()
+        );
+      });
+    }
+
     if (filter === "7days") {
       return expenses.filter((item) => isWithinDayRange(item, 7));
     }
@@ -71,6 +81,16 @@ export default function FinanceChart() {
       return itemDay >= rangeStart && itemDay <= today;
     };
 
+    if (filter === "thisMonth") {
+      return incomes.filter((item) => {
+        if (!item.Date) return false;
+        return (
+          item.Date.getMonth() === today.getMonth() &&
+          item.Date.getFullYear() === today.getFullYear()
+        );
+      });
+    }
+
     if (filter === "7days") {
       return incomes.filter((item) => isWithinDayRange(item, 7));
     }
@@ -97,6 +117,56 @@ export default function FinanceChart() {
       if (day !== 0) d.setDate(d.getDate() + (7 - day));
       return d;
     };
+
+    if (filter === "thisMonth") {
+      const today = toDayStart(todayWIB());
+      const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+
+      const weeklyData = {};
+
+      const addAmount = (items, keyName) => {
+        items.forEach((item) => {
+          if (!item.Date) return;
+          const itemDate = toDayStart(item.Date);
+          if (itemDate < monthStart || itemDate > today) return;
+
+          const sunday = getWeekEndingSunday(itemDate);
+          const key = sunday.getTime();
+
+          if (!weeklyData[key]) {
+            weeklyData[key] = {
+              date: sunday.toLocaleDateString("en-GB"),
+              fullDate: new Date(sunday),
+              expense: 0,
+              income: 0,
+            };
+          }
+          weeklyData[key][keyName] += Number(item.amount);
+        });
+      };
+
+      addAmount(filteredExpenses, "expense");
+      addAmount(filteredIncomes, "income");
+
+      const currentSunday = getWeekEndingSunday(today);
+      const currentKey = currentSunday.getTime();
+      if (!weeklyData[currentKey]) {
+        weeklyData[currentKey] = {
+          date: currentSunday.toLocaleDateString("en-GB"),
+          fullDate: new Date(currentSunday),
+          expense: 0,
+          income: 0,
+        };
+      }
+
+      return Object.values(weeklyData)
+        .sort((a, b) => a.fullDate - b.fullDate)
+        .map((d) => ({
+          ...d,
+          expense: d.expense === 0 ? null : d.expense,
+          income: d.income === 0 ? null : d.income,
+        }));
+    }
 
     if (filter === "30days") {
       const today = toDayStart(todayWIB());
@@ -295,6 +365,7 @@ export default function FinanceChart() {
         <div className="mb-4 flex flex-wrap items-center gap-4">
           <div className="flex flex-row sm:flex-col w-full sm:w-fit rounded-lg bg-gray-100 dark:bg-slate-700 p-1">
             {[
+              { value: "thisMonth", label: "Month" },
               { value: "7days", label: "7 Days" },
               { value: "30days", label: "30 Days" },
               { value: "all", label: "All" },
