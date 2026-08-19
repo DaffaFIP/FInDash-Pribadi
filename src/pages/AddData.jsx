@@ -45,12 +45,14 @@ export default function AddTransaction() {
   const [showSuccess, setShowSuccess] = useState(false);
   const submittingRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
+    setErrorMsg("");
     try {
       const data = {
         title: form.title,
@@ -65,8 +67,8 @@ export default function AddTransaction() {
       }
       setShowSuccess(true);
       setForm({ title: "", category: "", amount: "", Date: today });
-    } catch (error) {
-      console.log(error);
+    } catch {
+      setErrorMsg("Failed to save transaction. Please try again.");
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -79,7 +81,7 @@ export default function AddTransaction() {
 
         <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <h1 className="text-2xl font-bold dark:text-slate-100">
-            Add Transaction
+            Tambah Transaksi
           </h1>
 
           <div className="flex w-full sm:w-fit rounded-lg bg-gray-100 dark:bg-slate-700 p-1">
@@ -115,6 +117,12 @@ export default function AddTransaction() {
           </div>
         </div>
 
+        {errorMsg && (
+          <div className="mb-4 rounded-lg bg-red-50 dark:bg-red-900/20 p-3 text-sm text-red-600 dark:text-red-400">
+            {errorMsg}
+          </div>
+        )}
+
         <form
           onSubmit={handleSubmit}
           className="space-y-4"
@@ -131,7 +139,7 @@ export default function AddTransaction() {
               name="title"
               value={form.title}
               onChange={handleChange}
-              className="w-full rounded-lg border dark:border-slate-600 p-3 dark:bg-slate-700 dark:text-slate-200"
+              className="w-full rounded-lg border dark:border-slate-600 p-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none dark:bg-slate-700 dark:text-slate-200"
               required
             />
           </div>
@@ -146,7 +154,7 @@ export default function AddTransaction() {
                 name="category"
                 value={form.category}
                 onChange={handleChange}
-                className="w-full rounded-lg border dark:border-slate-600 p-3 dark:bg-slate-700 dark:text-slate-200"
+                className="w-full rounded-lg border dark:border-slate-600 p-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none dark:bg-slate-700 dark:text-slate-200"
                 required
               >
                 <option value="">-- Select Category --</option>
@@ -175,7 +183,7 @@ export default function AddTransaction() {
               name="amount"
               value={formatAmount(form.amount)}
               onChange={handleChange}
-              className="w-full rounded-lg border dark:border-slate-600 p-3 dark:bg-slate-700 dark:text-slate-200"
+              className="w-full rounded-lg border dark:border-slate-600 p-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none dark:bg-slate-700 dark:text-slate-200"
               required
             />
           </div>
@@ -191,7 +199,7 @@ export default function AddTransaction() {
               name="Date"
               value={form.Date}
               onChange={handleChange}
-              className="w-full rounded-lg border dark:border-slate-600 p-3 dark:bg-slate-700 dark:text-slate-200"
+              className="w-full rounded-lg border dark:border-slate-600 p-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none dark:bg-slate-700 dark:text-slate-200"
               required
             />
           </div>

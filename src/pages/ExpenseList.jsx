@@ -299,6 +299,7 @@ export default function ExpenseList({ user }) {
                     {user && (
                       <div className="flex gap-1.5">
                         <button
+                          aria-label="Edit"
                           onClick={() => {
                             setEditData({
                               ...item,
@@ -311,6 +312,7 @@ export default function ExpenseList({ user }) {
                           <SquarePen size={15} />
                         </button>
                         <button
+                          aria-label="Delete"
                           onClick={() => {
                             setDeleteId(item.id);
                             setIsDeleteOpen(true);
@@ -390,6 +392,7 @@ export default function ExpenseList({ user }) {
                       <td className="p-3">
                         <div className="flex items-center gap-2 whitespace-nowrap">
                         <button
+                          aria-label="Edit"
                           onClick={() => {
                             setEditData({
                               ...item,
@@ -406,6 +409,7 @@ export default function ExpenseList({ user }) {
                         </button>
 
                         <button
+                          aria-label="Delete"
                           onClick={() => {
                             setDeleteId(item.id);
                             setIsDeleteOpen(true);

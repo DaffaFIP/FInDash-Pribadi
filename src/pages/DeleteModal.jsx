@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import Spinner from "../components/Spinner";
+import useModalA11y from "../hooks/useModalA11y";
 
 export default function DeleteModal({
     isOpen,
@@ -7,8 +8,21 @@ export default function DeleteModal({
     confirmDelete,
   }) {
     const [submitting, setSubmitting] = useState(false);
+    const [isClosing, setIsClosing] = useState(false);
+    const prevOpen = useRef(isOpen);
+    const onClose = () => setIsDeleteOpen(false);
+    const { modalRef, handleBackdropClick } = useModalA11y(isOpen, onClose);
 
-    if (!isOpen) return null;
+    useEffect(() => {
+      if (prevOpen.current && !isOpen) {
+        setIsClosing(true);
+        const timer = setTimeout(() => setIsClosing(false), 300);
+        return () => clearTimeout(timer);
+      }
+      prevOpen.current = isOpen;
+    }, [isOpen]);
+
+    if (!isOpen && !isClosing) return null;
 
     const handleConfirm = async () => {
       if (submitting) return;
@@ -29,6 +43,8 @@ export default function DeleteModal({
           }
           .animate-popup { animation: popup 0.3s ease-out; }
 
+          .animate-popup-close { animation: popup-close 0.3s ease-in forwards; }
+
           @keyframes fade-in {
             0% { opacity: 0; }
             100% { opacity: 1; }
@@ -36,9 +52,9 @@ export default function DeleteModal({
           .animate-fade-in { animation: fade-in 0.2s ease-out; }
         `}</style>
 
-        <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-black/50">
+        <div onClick={handleBackdropClick} className={`fixed inset-0 z-50 flex ${isClosing ? "" : "animate-fade-in"} items-center justify-center bg-black/50`}>
 
-        <div className="animate-popup w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl">
+        <div ref={modalRef} role="dialog" aria-modal="true" tabIndex={-1} className={`${isClosing ? "animate-popup-close" : "animate-popup"} w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl outline-none`}>
 
           <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-100">
             Confirm Delete

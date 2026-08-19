@@ -10,15 +10,16 @@ export default function Home({ user }) {
   const [activeTab, setActiveTab] = useState("overview");
 
   const tabs = [
-    { value: "overview", label: "Overview" },
-    { value: "expense", label: "Expense" },
-    { value: "income", label: "Income" },
+    { value: "overview", label: "Ringkasan" },
+    { value: "expense", label: "Pengeluaran" },
+    { value: "income", label: "Pemasukan" },
   ];
 
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-900 p-3 sm:p-6">
       <div className="mx-auto max-w-6xl space-y-6">
 
+        {/* Mobile tab switcher */}
         <div className="flex rounded-xl bg-white dark:bg-slate-800 p-1 shadow md:hidden">
           {tabs.map((tab) => (
             <button
@@ -35,26 +36,32 @@ export default function Home({ user }) {
           ))}
         </div>
 
+        {/* Mobile content */}
         <div className="md:hidden">
           {activeTab === "overview" && (
             <>
               <Header />
-              <FinanceChart />
-              <CategoryChart />
-              <Doughnut />
+              <div className="mt-6"><FinanceChart /></div>
+              <div className="mt-6"><CategoryChart /></div>
+              <div className="mt-6"><Doughnut /></div>
             </>
           )}
           {activeTab === "expense" && <ExpenseList user={user} />}
           {activeTab === "income" && <IncomeList user={user} />}
         </div>
 
+        {/* Desktop layout */}
         <div className="hidden md:block space-y-6">
           <Header />
           <FinanceChart />
           <CategoryChart />
-          <Doughnut />
-          <ExpenseList user={user} />
-          <IncomeList user={user} />
+
+          {/* Charts first, transaction tables below */}
+          <div className="space-y-6">
+            <Doughnut />
+            <ExpenseList user={user} />
+            <IncomeList user={user} />
+          </div>
         </div>
 
       </div>

@@ -5,6 +5,7 @@ import {
   EmailAuthProvider,
 } from "firebase/auth";
 import Spinner from "../components/Spinner";
+import useModalA11y from "../hooks/useModalA11y";
 
 export default function ChangePassModal({ isOpen, onClose, user, onSuccess }) {
   const [currentPw, setCurrentPw] = useState("");
@@ -14,6 +15,7 @@ export default function ChangePassModal({ isOpen, onClose, user, onSuccess }) {
   const [error, setError] = useState("");
   const [isClosing, setIsClosing] = useState(false);
   const prevOpen = useRef(isOpen);
+  const { modalRef, handleBackdropClick } = useModalA11y(isOpen, onClose);
 
   useEffect(() => {
     if (prevOpen.current && !isOpen) {
@@ -81,8 +83,8 @@ export default function ChangePassModal({ isOpen, onClose, user, onSuccess }) {
         .animate-fade-in { animation: fade-in 0.2s ease-out; }
       `}</style>
 
-      <div className={`fixed inset-0 z-50 flex ${isClosing ? "" : "animate-fade-in"} items-center justify-center bg-black/50`}>
-        <div className={`${isClosing ? "animate-popup-close" : "animate-popup"} w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6`}>
+      <div onClick={handleBackdropClick} className={`fixed inset-0 z-50 flex ${isClosing ? "" : "animate-fade-in"} items-center justify-center bg-black/50`}>
+        <div ref={modalRef} role="dialog" aria-modal="true" tabIndex={-1} className={`${isClosing ? "animate-popup-close" : "animate-popup"} w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 outline-none`}>
           <h2 className="mb-4 text-2xl font-bold dark:text-slate-100">
             Change Password
           </h2>
@@ -100,7 +102,7 @@ export default function ChangePassModal({ isOpen, onClose, user, onSuccess }) {
               value={currentPw}
               onChange={(e) => setCurrentPw(e.target.value)}
               required
-              className="w-full rounded-lg border dark:border-slate-600 p-3 dark:bg-slate-700 dark:text-slate-200"
+              className="w-full rounded-lg border dark:border-slate-600 p-3 outline-none focus:border-transparent focus:ring-2 focus:ring-indigo-500 dark:bg-slate-700 dark:text-slate-200"
             />
             <input
               type="password"
@@ -108,7 +110,7 @@ export default function ChangePassModal({ isOpen, onClose, user, onSuccess }) {
               value={newPw}
               onChange={(e) => setNewPw(e.target.value)}
               required
-              className="w-full rounded-lg border dark:border-slate-600 p-3 dark:bg-slate-700 dark:text-slate-200"
+              className="w-full rounded-lg border dark:border-slate-600 p-3 outline-none focus:border-transparent focus:ring-2 focus:ring-indigo-500 dark:bg-slate-700 dark:text-slate-200"
             />
             <input
               type="password"
@@ -116,7 +118,7 @@ export default function ChangePassModal({ isOpen, onClose, user, onSuccess }) {
               value={confirmPw}
               onChange={(e) => setConfirmPw(e.target.value)}
               required
-              className="w-full rounded-lg border dark:border-slate-600 p-3 dark:bg-slate-700 dark:text-slate-200"
+              className="w-full rounded-lg border dark:border-slate-600 p-3 outline-none focus:border-transparent focus:ring-2 focus:ring-indigo-500 dark:bg-slate-700 dark:text-slate-200"
             />
 
             <div className="flex justify-end gap-2">

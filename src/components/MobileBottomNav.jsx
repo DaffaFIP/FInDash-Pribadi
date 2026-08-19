@@ -53,6 +53,7 @@ export default function MobileBottomNav() {
             {/* Add (FAB) */}
             <Link
               to="/adddata"
+              aria-label="Add transaction"
               className="flex flex-1 items-end justify-center h-full"
             >
               <span className="fab-press absolute -top-5 flex h-14 w-14 items-center justify-center rounded-full border-4 border-white dark:border-slate-900 bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 transition hover:bg-indigo-700">

@@ -24,6 +24,15 @@ export default function Login() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
 
+  const getLoginErrorMessage = (code) => ({
+    "auth/invalid-credential": "Email atau password salah.",
+    "auth/invalid-email": "Format email tidak valid.",
+    "auth/user-disabled": "Akun ini telah dinonaktifkan.",
+    "auth/user-not-found": "Email belum terdaftar.",
+    "auth/wrong-password": "Email atau password salah.",
+    "auth/too-many-requests": "Terlalu banyak percobaan. Coba lagi nanti.",
+  }[code] || "Login gagal. Periksa kembali data Anda.");
+
   // CEK USER LOGIN
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -45,7 +54,7 @@ export default function Login() {
       setSuccessMsg("Login successful!");
       setShowSuccess(true);
     } catch (error) {
-      setMessage(error.message);
+      setMessage(getLoginErrorMessage(error.code));
     } finally {
       setIsLoading(false);
     }

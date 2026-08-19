@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import Spinner from "../components/Spinner";
+import useModalA11y from "../hooks/useModalA11y";
 
 export default function EditModal({
     isOpen,
@@ -12,6 +13,8 @@ export default function EditModal({
     const [isClosing, setIsClosing] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const prevOpen = useRef(isOpen);
+    const onClose = () => setIsEditOpen(false);
+    const { modalRef, handleBackdropClick } = useModalA11y(isOpen, onClose);
 
     useEffect(() => {
       if (prevOpen.current && !isOpen) {
@@ -67,9 +70,9 @@ export default function EditModal({
 
         `}</style>
 
-        <div className={`fixed inset-0 z-50 flex ${isClosing ? '' : 'animate-fade-in'} items-center justify-center bg-black/50`}>
+        <div onClick={handleBackdropClick} className={`fixed inset-0 z-50 flex ${isClosing ? '' : 'animate-fade-in'} items-center justify-center bg-black/50`}>
 
-        <div className={`${isClosing ? 'animate-popup-close' : 'animate-popup'} w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6`}>
+        <div ref={modalRef} role="dialog" aria-modal="true" tabIndex={-1} className={`${isClosing ? 'animate-popup-close' : 'animate-popup'} w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 outline-none`}>
 
           <h2 className="mb-4 text-2xl font-bold dark:text-slate-100">
             Edit Transaction
@@ -83,7 +86,7 @@ export default function EditModal({
               value={editData.title}
               onChange={handleChange}
               placeholder="Title"
-              className="w-full rounded-lg border dark:border-slate-600 p-3 dark:bg-slate-700 dark:text-slate-200"
+              className="w-full rounded-lg border dark:border-slate-600 p-3 outline-none focus:border-transparent focus:ring-2 focus:ring-indigo-500 dark:bg-slate-700 dark:text-slate-200"
             />
 
             {type === "expense" && (
@@ -93,7 +96,7 @@ export default function EditModal({
                 value={editData.category}
                 onChange={handleChange}
                 placeholder="Category"
-                className="w-full rounded-lg border dark:border-slate-600 p-3 dark:bg-slate-700 dark:text-slate-200"
+                className="w-full rounded-lg border dark:border-slate-600 p-3 outline-none focus:border-transparent focus:ring-2 focus:ring-indigo-500 dark:bg-slate-700 dark:text-slate-200"
               />
             )}
 
@@ -103,7 +106,7 @@ export default function EditModal({
               value={editData.amount}
               onChange={handleChange}
               placeholder="Amount"
-              className="w-full rounded-lg border dark:border-slate-600 p-3 dark:bg-slate-700 dark:text-slate-200"
+              className="w-full rounded-lg border dark:border-slate-600 p-3 outline-none focus:border-transparent focus:ring-2 focus:ring-indigo-500 dark:bg-slate-700 dark:text-slate-200"
             />
 
             <input
@@ -111,7 +114,7 @@ export default function EditModal({
               name="Date"
               value={editData.Date}
               onChange={handleChange}
-              className="w-full rounded-lg border dark:border-slate-600 p-3 dark:bg-slate-700 dark:text-slate-200"
+              className="w-full rounded-lg border dark:border-slate-600 p-3 outline-none focus:border-transparent focus:ring-2 focus:ring-indigo-500 dark:bg-slate-700 dark:text-slate-200"
             />
 
             <div className="flex justify-end gap-2">

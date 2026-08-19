@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Spinner from "../components/Spinner";
+import useModalA11y from "../hooks/useModalA11y";
 
 const ICONS = [
   "utensils", "coffee", "cake", "burger", "carrot", "apple-whole", "egg", "fish",
@@ -14,6 +15,7 @@ const ICONS = [
 export default function EditCategory({ isOpen, editData, setEditData, onClose, onSave }) {
   const [search, setSearch] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const { modalRef, handleBackdropClick } = useModalA11y(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -54,8 +56,8 @@ export default function EditCategory({ isOpen, editData, setEditData, onClose, o
         .animate-fade-in { animation: fade-in 0.2s ease-out; }
       `}</style>
 
-      <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-black/50">
-        <div className="animate-popup w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6">
+      <div onClick={handleBackdropClick} className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-black/50">
+        <div ref={modalRef} role="dialog" aria-modal="true" tabIndex={-1} className="animate-popup w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 outline-none">
           <h2 className="mb-4 text-xl font-semibold text-slate-800 dark:text-slate-100">
             {editData.id ? "Edit Category" : "Add Category"}
           </h2>
