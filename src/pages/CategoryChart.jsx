@@ -321,7 +321,13 @@ export default function CategoryChart() {
 
             <div className="h-[260px] w-full sm:h-[350px] min-h-[260px] min-w-0">
               {mounted && (
-              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={260}>
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+                minWidth={0}
+                minHeight={260}
+                initialDimension={{ width: 300, height: 260 }}
+              >
                 <LineChart
                   data={chartData}
                   margin={{ top: 5, right: 20, left: 20, bottom: 5 }}

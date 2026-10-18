@@ -419,6 +419,7 @@ export default function FinanceChart() {
             height="100%"
             minWidth={0}
             minHeight={260}
+            initialDimension={{ width: 300, height: 260 }}
           >
             <LineChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" />
