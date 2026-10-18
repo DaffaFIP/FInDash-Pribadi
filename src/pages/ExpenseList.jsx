@@ -297,7 +297,7 @@ export default function ExpenseList({ user }) {
                       </span>
                     ) : <span />}
                     {user && (
-                      <div className="flex gap-1.5">
+                      <div className="flex gap-2">
                         <button
                           aria-label="Edit"
                           onClick={() => {
@@ -307,9 +307,9 @@ export default function ExpenseList({ user }) {
                             });
                             setIsEditOpen(true);
                           }}
-                          className="rounded-lg bg-blue-500/10 p-1.5 text-blue-500 transition hover:bg-blue-500 hover:text-white"
+                          className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 transition hover:bg-indigo-600 hover:text-white active:scale-95"
                         >
-                          <SquarePen size={15} />
+                          <SquarePen size={18} />
                         </button>
                         <button
                           aria-label="Delete"
@@ -317,9 +317,9 @@ export default function ExpenseList({ user }) {
                             setDeleteId(item.id);
                             setIsDeleteOpen(true);
                           }}
-                          className="rounded-lg bg-red-500/10 p-1.5 text-red-500 transition hover:bg-red-500 hover:text-white"
+                          className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 transition hover:bg-rose-600 hover:text-white active:scale-95"
                         >
-                          <Trash2 size={15} />
+                          <Trash2 size={18} />
                         </button>
                       </div>
                     )}

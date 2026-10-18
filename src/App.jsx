@@ -11,10 +11,13 @@ import AddData from './pages/AddData'
 import Login from './pages/Login'
 import AIChat from './pages/AIChat'
 import Calendar from './pages/Calendar'
+import Analytics from './pages/Analytics'
 import ProtectedRoute from "./pages/ProtectedRoute";
 import ErrorBoundary from "./pages/ErrorBoundary";
 import { FirestoreProvider, useFirestore } from "./context/FirestoreContext";
 import MobileBottomNav from './components/MobileBottomNav'
+import QuickAddSheet from './components/QuickAddSheet'
+import { Sparkles } from 'lucide-react'
 
 import { useState, useEffect } from "react";
 import { onAuthStateChanged } from "firebase/auth";
@@ -41,32 +44,57 @@ function MobileHeader({ user }) {
 
   const titleMap = {
     "/home": "Dashboard",
-    "/adddata": "Add Transaction",
-    "/calendar": "Calendar",
+    "/adddata": "Tambah Transaksi",
+    "/calendar": "Kalender",
+    "/analytics": "Analisis",
     "/ai": "AI Assistant",
-    "/login": "Profile",
+    "/login": "Profil",
   };
 
-  const title = titleMap[location.pathname] || "FinanceApp";
+  const title = titleMap[location.pathname] || "FinDash";
 
   return (
-    <header className="flex items-center justify-between border-b bg-white/80 dark:bg-slate-900/80 px-4 py-3 backdrop-blur md:hidden">
-      <Link to="/" className="text-lg font-bold text-indigo-600">
-        {title}
+    <header className="flex h-14 items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-4 backdrop-blur-md md:hidden sticky top-0 z-30">
+      <Link to="/home" className="flex items-center gap-2">
+        <span className="text-base font-bold tracking-tight text-indigo-600 dark:text-indigo-400">
+          FinDash
+        </span>
+        <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">
+          / {title}
+        </span>
       </Link>
-      {user && (
-        <Link
-          to="/login"
-          className="flex items-center gap-2"
-        >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">
-            {user.email?.charAt(0).toUpperCase()}
-          </span>
-          <span className="max-w-[120px] truncate text-sm text-slate-600 dark:text-slate-300">
-            {user.email}
-          </span>
-        </Link>
-      )}
+
+      <div className="flex items-center gap-1.5">
+        {user && (
+          <Link
+            to="/ai"
+            aria-label="AI Assistant"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 transition active:scale-95"
+            title="Tanya AI Assistant"
+          >
+            <Sparkles size={20} />
+          </Link>
+        )}
+
+        {user ? (
+          <Link
+            to="/login"
+            aria-label="Profil Akun"
+            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white shadow-xs">
+              {user.email?.charAt(0).toUpperCase()}
+            </span>
+          </Link>
+        ) : (
+          <Link
+            to="/login"
+            className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs"
+          >
+            Masuk
+          </Link>
+        )}
+      </div>
     </header>
   );
 }
@@ -93,6 +121,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showNavbar, setShowNavbar] = useState(true);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   // check firebase auth state
   useEffect(() => {
@@ -188,6 +217,13 @@ export default function App() {
             <DesktopCalendarLink />
 
             <Link
+              to="/analytics"
+              className="text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:text-indigo-600 sm:text-base"
+            >
+              Analisis
+            </Link>
+
+            <Link
               to="/adddata"
               className="text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:text-indigo-600 sm:text-base"
             >
@@ -251,6 +287,15 @@ export default function App() {
           }
         />
 
+        <Route
+          path="/analytics"
+          element={
+            <ProtectedRoute user={user}>
+              <Analytics />
+            </ProtectedRoute>
+          }
+        />
+
 
         <Route path="/login" element={<Login />} />
 
@@ -276,7 +321,11 @@ export default function App() {
         </a>
       </div>
 
-      <MobileBottomNav />
+      <MobileBottomNav onOpenQuickAdd={() => setQuickAddOpen(true)} />
+      <QuickAddSheet
+        isOpen={quickAddOpen}
+        onClose={() => setQuickAddOpen(false)}
+      />
 
       </div>
       </FirestoreProvider>

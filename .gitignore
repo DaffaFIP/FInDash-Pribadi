@@ -34,7 +34,7 @@ server/serviceAccountKey.json
 
 # docs
 docs/
-
+.agents/
 # md file
 AGENTS.md
 

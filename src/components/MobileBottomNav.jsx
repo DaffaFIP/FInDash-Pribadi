@@ -1,95 +1,88 @@
 import { Link, useLocation } from "react-router-dom";
-import { Home, Plus, CalendarDays, MessageSquare, User } from "lucide-react";
+import { Home, Plus, CalendarDays, BarChart3, User } from "lucide-react";
 
-export default function MobileBottomNav() {
+export default function MobileBottomNav({ onOpenQuickAdd }) {
   const location = useLocation();
 
-  const isActive = (path) => {
-    if (path === "/home") return location.pathname === "/home";
-    return location.pathname === path;
-  };
+  const isHomeActive =
+    location.pathname === "/home" || location.pathname === "/";
+
+  const isAnalyticsActive = location.pathname === "/analytics";
+
+  const isCalendarActive = location.pathname === "/calendar";
+  const isProfileActive = location.pathname === "/login";
 
   return (
-    <>
-      <style>{`
-        @keyframes fab-press {
-          0% { transform: scale(1); }
-          50% { transform: scale(0.92); }
-          100% { transform: scale(1); }
-        }
-        .fab-press:active { animation: fab-press 0.15s ease-out; }
-      `}</style>
+    <nav className="fixed bottom-0 left-0 right-0 z-40 md:hidden">
+      <div className="relative border-t border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] shadow-lg shadow-slate-900/5">
+        <div className="flex items-center justify-around px-2 h-16">
 
-      <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden">
-        <div className="relative bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t dark:border-slate-700 pb-[env(safe-area-inset-bottom)]">
-          <div className="flex items-end justify-around px-2 h-16">
+          {/* 1. Home */}
+          <Link
+            to="/home"
+            className={`flex flex-col items-center justify-center gap-1 flex-1 h-full min-w-[48px] py-1 transition-colors active:scale-95 ${
+              isHomeActive
+                ? "text-indigo-600 dark:text-indigo-400 font-semibold"
+                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            }`}
+          >
+            <Home size={21} strokeWidth={isHomeActive ? 2.5 : 2} />
+            <span className="text-[11px] leading-none">Home</span>
+          </Link>
 
-            {/* Home */}
-            <Link
-              to="/home"
-              className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full pt-2 transition ${
-                isActive("/home")
-                  ? "text-indigo-600 dark:text-indigo-400"
-                  : "text-slate-400 dark:text-slate-500"
-              }`}
+          {/* 2. Calendar */}
+          <Link
+            to="/calendar"
+            className={`flex flex-col items-center justify-center gap-1 flex-1 h-full min-w-[48px] py-1 transition-colors active:scale-95 ${
+              isCalendarActive
+                ? "text-indigo-600 dark:text-indigo-400 font-semibold"
+                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            }`}
+          >
+            <CalendarDays size={21} strokeWidth={isCalendarActive ? 2.5 : 2} />
+            <span className="text-[11px] leading-none">Kalender</span>
+          </Link>
+
+          {/* 3. Center FAB (+) Quick Add */}
+          <div className="relative flex flex-1 items-center justify-center h-full">
+            <button
+              type="button"
+              onClick={onOpenQuickAdd}
+              aria-label="Catat Transaksi Cepat"
+              className="absolute -top-5 flex h-14 w-14 items-center justify-center rounded-full border-4 border-white dark:border-slate-900 bg-indigo-600 text-white shadow-md shadow-indigo-600/30 transition-transform active:scale-90 hover:bg-indigo-700 focus:outline-none"
             >
-              <Home size={22} fill={isActive("/home") ? "currentColor" : "none"} strokeWidth={2} />
-              <span className="text-[10px] font-medium">Home</span>
-            </Link>
-
-            {/* Calendar */}
-            <Link
-              to="/calendar"
-              className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full pt-2 transition ${
-                isActive("/calendar")
-                  ? "text-indigo-600 dark:text-indigo-400"
-                  : "text-slate-400 dark:text-slate-500"
-              }`}
-            >
-              <CalendarDays size={22} fill={isActive("/calendar") ? "currentColor" : "none"} strokeWidth={2} />
-              <span className="text-[10px] font-medium">Calendar</span>
-            </Link>
-
-            {/* Add (FAB) */}
-            <Link
-              to="/adddata"
-              aria-label="Add transaction"
-              className="flex flex-1 items-end justify-center h-full"
-            >
-              <span className="fab-press absolute -top-5 flex h-14 w-14 items-center justify-center rounded-full border-4 border-white dark:border-slate-900 bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 transition hover:bg-indigo-700">
-                <Plus size={26} strokeWidth={2.5} />
-              </span>
-            </Link>
-
-            {/* AI */}
-            <Link
-              to="/ai"
-              className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full pt-2 transition ${
-                isActive("/ai")
-                  ? "text-indigo-600 dark:text-indigo-400"
-                  : "text-slate-400 dark:text-slate-500"
-              }`}
-            >
-              <MessageSquare size={22} fill={isActive("/ai") ? "currentColor" : "none"} strokeWidth={2} />
-              <span className="text-[10px] font-medium">AI</span>
-            </Link>
-
-            {/* Profile */}
-            <Link
-              to="/login"
-              className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full pt-2 transition ${
-                isActive("/login")
-                  ? "text-indigo-600 dark:text-indigo-400"
-                  : "text-slate-400 dark:text-slate-500"
-              }`}
-            >
-              <User size={22} fill={isActive("/login") ? "currentColor" : "none"} strokeWidth={2} />
-              <span className="text-[10px] font-medium">Profile</span>
-            </Link>
-
+              <Plus size={26} strokeWidth={2.5} />
+            </button>
           </div>
+
+          {/* 4. Analytics */}
+          <Link
+            to="/analytics"
+            className={`flex flex-col items-center justify-center gap-1 flex-1 h-full min-w-[48px] py-1 transition-colors active:scale-95 ${
+              isAnalyticsActive
+                ? "text-indigo-600 dark:text-indigo-400 font-semibold"
+                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            }`}
+          >
+            <BarChart3 size={21} strokeWidth={isAnalyticsActive ? 2.5 : 2} />
+            <span className="text-[11px] leading-none">Analisis</span>
+          </Link>
+
+          {/* 5. Profile */}
+          <Link
+            to="/login"
+            className={`flex flex-col items-center justify-center gap-1 flex-1 h-full min-w-[48px] py-1 transition-colors active:scale-95 ${
+              isProfileActive
+                ? "text-indigo-600 dark:text-indigo-400 font-semibold"
+                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            }`}
+          >
+            <User size={21} strokeWidth={isProfileActive ? 2.5 : 2} />
+            <span className="text-[11px] leading-none">Profil</span>
+          </Link>
+
         </div>
-      </nav>
-    </>
+      </div>
+    </nav>
   );
 }

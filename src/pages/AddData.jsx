@@ -146,7 +146,7 @@ export default function AddTransaction() {
 
           {type === "expense" && (
             <div>
-              <label className="mb-1 block dark:text-slate-300">
+              <label className="mb-1 block text-sm font-medium dark:text-slate-300">
                 Category
               </label>
 
