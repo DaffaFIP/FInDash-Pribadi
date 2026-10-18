@@ -2,13 +2,18 @@ import { useEffect, useRef } from "react";
 
 export default function useModalA11y(isOpen, onClose) {
   const modalRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
 
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
-        onClose();
+        onCloseRef.current();
       }
       if (e.key === "Tab" && modalRef.current) {
         const focusable = modalRef.current.querySelectorAll(
@@ -33,16 +38,18 @@ export default function useModalA11y(isOpen, onClose) {
 
     document.addEventListener("keydown", handleKeyDown);
     const prev = document.activeElement;
-    if (modalRef.current) modalRef.current.focus();
+    if (modalRef.current && !modalRef.current.contains(document.activeElement)) {
+      modalRef.current.focus();
+    }
 
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       if (prev && prev.focus) prev.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   const handleBackdropClick = (e) => {
-    if (e.target === e.currentTarget) onClose();
+    if (e.target === e.currentTarget) onCloseRef.current();
   };
 
   return { modalRef, handleBackdropClick };

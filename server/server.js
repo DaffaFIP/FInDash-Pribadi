@@ -3,7 +3,9 @@ const cors = require("cors");
 const axios = require("axios");
 const path = require("path");
 const rateLimit = require("express-rate-limit");
+const { StringDecoder } = require("string_decoder");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
+require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
 
 const app = express();
 
@@ -20,8 +22,7 @@ app.use((req, res, next) => {
 const MAX_CONVERSATIONS = 20;
 const userMemories = new Map();
 
-// AI Provider: "openrouter" atau "deepseek"
-let aiProvider = process.env.AI_PROVIDER || "openrouter";
+
 
 
 // Middleware
@@ -116,12 +117,13 @@ app.post("/init-ai", async (req, res) => {
 
 function streamResponse(aiRes, sendEvent) {
     return new Promise((resolve, reject) => {
+        const decoder = new StringDecoder("utf8");
         let buffer = "";
         let fullContent = "";
         let fullReasoning = "";
 
         aiRes.data.on("data", (chunk) => {
-            buffer += chunk.toString();
+            buffer += decoder.write(chunk);
             const lines = buffer.split("\n");
             buffer = lines.pop();
 
@@ -150,6 +152,7 @@ function streamResponse(aiRes, sendEvent) {
         });
 
         aiRes.data.on("end", () => {
+            buffer += decoder.end();
             if (fullContent || fullReasoning) resolve({ content: fullContent, reasoning: fullReasoning });
             else reject(new Error("No content received"));
         });
@@ -178,7 +181,7 @@ app.post("/ask-ai", async (req, res) => {
         memory.push({ role: "user", content: question });
 
         // SSE headers
-        res.setHeader("Content-Type", "text/event-stream");
+        res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
         res.setHeader("Cache-Control", "no-cache");
         res.setHeader("Connection", "keep-alive");
         res.setHeader("X-Accel-Buffering", "no");
@@ -208,69 +211,30 @@ app.post("/ask-ai", async (req, res) => {
             }
         };
 
-        const providerConfigs = [
-            {
-                name: "openrouter",
-                apiUrl: "https://openrouter.ai/api/v1/chat/completions",
-                apiKey: process.env.OPENROUTER_API_KEY,
-                model: process.env.OPENROUTER_MODEL || "google/gemma-3-27b-it:free",
-                keyLabel: "OPENROUTER_API_KEY",
-                badKeys: ["sk-or-v1-your-key-here"],
-            },
-            {
-                name: "deepseek",
-                apiUrl: "https://api.deepseek.com/v1/chat/completions",
-                apiKey: process.env.DEEPSEEK_API_KEY,
-                model: process.env.DEEPSEEK_MODEL || "deepseek-chat",
-                keyLabel: "DEEPSEEK_API_KEY",
-                badKeys: ["your-deepseek-api-key-here"],
-            },
-        ];
+        const apiKey = process.env.GEMINI_API_KEY;
+        const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
-        // respect manual toggle: if user picked deepseek via /provider, try it first
-        const preferred = aiProvider === "deepseek" ? "deepseek" : "openrouter";
-        const orderedConfigs = [...providerConfigs].sort((a, b) =>
-            a.name === preferred ? -1 : b.name === preferred ? 1 : 0
-        );
-
-        let fallbackError = null;
-
-        for (const cfg of orderedConfigs) {
-            try {
-                if (!cfg.apiKey || cfg.badKeys.includes(cfg.apiKey)) {
-                    throw new Error(`${cfg.keyLabel} not set in server/.env`);
-                }
-
-                const aiRes = await axios({
-                    method: "post",
-                    url: cfg.apiUrl,
-                    data: { model: cfg.model, messages: memory, stream: true },
-                    headers: {
-                        "Authorization": `Bearer ${cfg.apiKey}`,
-                        "Content-Type": "application/json",
-                    },
-                    responseType: "stream",
-                    timeout: 300000,
-                });
-
-                sendEvent({ type: "provider", name: cfg.name, model: cfg.model });
-
-                const result = await streamResponse(aiRes, sendEvent);
-
-                finishStream(result.content, result.reasoning, cfg.name, cfg.model, fallbackError);
-                return;
-
-            } catch (err) {
-                console.log(`${cfg.name} failed:`, err.message);
-                if (cfg.name === orderedConfigs[0].name) {
-                    fallbackError = err.message;
-                    sendEvent({ type: "provider-fallback", from: cfg.name, error: err.message });
-                }
-            }
+        if (!apiKey || apiKey === "your-gemini-api-key-here") {
+            throw new Error("GEMINI_API_KEY not set in .env");
         }
 
-        // All providers failed
-        finishStream(null, null, null, null, `All providers failed. Last error: ${fallbackError}`);
+        const aiRes = await axios({
+            method: "post",
+            url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+            data: { model, messages: memory, stream: true },
+            headers: {
+                "Authorization": `Bearer ${apiKey}`,
+                "Content-Type": "application/json",
+            },
+            responseType: "stream",
+            timeout: 300000,
+        });
+
+        sendEvent({ type: "provider", name: "gemini", model });
+
+        const result = await streamResponse(aiRes, sendEvent);
+
+        finishStream(result.content, result.reasoning, "gemini", model, null);
 
     } catch (err) {
 
@@ -288,29 +252,9 @@ app.post("/ask-ai", async (req, res) => {
 // GET PROVIDER
 app.get("/provider", (req, res) => {
     res.json({
-        provider: aiProvider,
-        openrouterModel: process.env.OPENROUTER_MODEL || "google/gemma-3-27b-it:free",
-        deepseekModel: process.env.DEEPSEEK_MODEL || "deepseek-chat",
+        provider: "gemini",
+        model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
     });
-});
-
-// SET PROVIDER
-app.post("/provider", (req, res) => {
-    const { provider, password } = req.body;
-    if (provider !== "openrouter" && provider !== "deepseek") {
-        return res.status(400).json({ error: "Provider must be 'openrouter' or 'deepseek'" });
-    }
-
-    if (provider === "deepseek") {
-        const requiredPass = process.env.DEEPSEEK_PASSWORD;
-        if (requiredPass && requiredPass !== password) {
-            return res.status(403).json({ error: "Invalid password" });
-        }
-    }
-
-    aiProvider = provider;
-    console.log("AI Provider changed to:", provider);
-    res.json({ success: true, provider: aiProvider });
 });
 
 

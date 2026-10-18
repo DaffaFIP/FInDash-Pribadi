@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Spinner from "../components/Spinner";
 import useModalA11y from "../hooks/useModalA11y";
 
@@ -13,7 +13,7 @@ export default function EditModal({
     const [isClosing, setIsClosing] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const prevOpen = useRef(isOpen);
-    const onClose = () => setIsEditOpen(false);
+    const onClose = useCallback(() => setIsEditOpen(false), [setIsEditOpen]);
     const { modalRef, handleBackdropClick } = useModalA11y(isOpen, onClose);
 
     useEffect(() => {

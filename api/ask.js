@@ -59,14 +59,14 @@ module.exports = async function handler(req, res) {
 
     try {
         const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
-        const { messages, provider } = body;
+        const { messages } = body;
 
         if (!messages || !Array.isArray(messages) || messages.length === 0) {
             return res.status(400).json({ error: "Messages required" });
         }
 
         // SSE headers — set early, before provider attempts
-        res.setHeader("Content-Type", "text/event-stream");
+        res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
         res.setHeader("Cache-Control", "no-cache");
         res.setHeader("Connection", "keep-alive");
         res.setHeader("X-Accel-Buffering", "no");
@@ -91,69 +91,32 @@ module.exports = async function handler(req, res) {
             res.end();
         };
 
-        const providerConfigs = [
-            {
-                name: "openrouter",
-                apiUrl: "https://openrouter.ai/api/v1/chat/completions",
-                apiKey: process.env.OPENROUTER_API_KEY,
-                model: process.env.OPENROUTER_MODEL || "google/gemma-3-27b-it:free",
-                keyLabel: "OPENROUTER_API_KEY",
+        const apiKey = process.env.GEMINI_API_KEY;
+        const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+
+        if (!apiKey) throw new Error("GEMINI_API_KEY not configured");
+
+        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${apiKey}`,
+                "Content-Type": "application/json",
             },
-            {
-                name: "deepseek",
-                apiUrl: "https://api.deepseek.com/v1/chat/completions",
-                apiKey: process.env.DEEPSEEK_API_KEY,
-                model: process.env.DEEPSEEK_MODEL || "deepseek-chat",
-                keyLabel: "DEEPSEEK_API_KEY",
-            },
-        ];
+            body: JSON.stringify({ model, messages, stream: true }),
+        });
 
-        // respect client's provider preference (if provided)
-        const preferred = provider === "deepseek" ? "deepseek" : "openrouter";
-        const orderedConfigs = [...providerConfigs].sort((a, b) =>
-            a.name === preferred ? -1 : b.name === preferred ? 1 : 0
-        );
-
-        let fallbackError = null;
-
-        for (const cfg of orderedConfigs) {
-            try {
-                if (!cfg.apiKey) throw new Error(`${cfg.keyLabel} not configured`);
-
-                const response = await fetch(cfg.apiUrl, {
-                    method: "POST",
-                    headers: {
-                        Authorization: `Bearer ${cfg.apiKey}`,
-                        "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({ model: cfg.model, messages, stream: true }),
-                });
-
-                if (!response.ok) {
-                    const errorText = await response.text();
-                    throw new Error(`${cfg.name} API error (${response.status}): ${errorText.slice(0, 200)}`);
-                }
-
-                sendEvent({ type: "provider", name: cfg.name, model: cfg.model });
-
-                const reader = response.body.getReader();
-                const decoder = new TextDecoder();
-                const result = await streamResponse(reader, decoder, sendEvent);
-
-                finishStream(result.content, result.reasoning, cfg.name, cfg.model, fallbackError);
-                return;
-
-            } catch (err) {
-                console.error(`${cfg.name} failed:`, err.message);
-                if (cfg.name === orderedConfigs[0].name) {
-                    fallbackError = err.message;
-                    sendEvent({ type: "provider-fallback", from: cfg.name, error: err.message });
-                }
-            }
+        if (!response.ok) {
+            const errorText = await response.text();
+            throw new Error(`Gemini API error (${response.status}): ${errorText.slice(0, 200)}`);
         }
 
-        // All providers failed
-        finishStream(null, null, null, null, `All providers failed. Last error: ${fallbackError}`);
+        sendEvent({ type: "provider", name: "gemini", model });
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        const result = await streamResponse(reader, decoder, sendEvent);
+
+        finishStream(result.content, result.reasoning, "gemini", model, null);
 
     } catch (err) {
         console.error("ask-ai error:", err.message, err.stack);

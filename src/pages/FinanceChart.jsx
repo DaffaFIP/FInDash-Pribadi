@@ -412,11 +412,13 @@ export default function FinanceChart() {
           </div>
         </div>
 
-        <div className="w-full h-[260px] sm:h-[350px] min-h-[260px]">
+        <div className="w-full h-[260px] sm:h-[350px] min-h-[260px] min-w-0">
           {mounted && (
           <ResponsiveContainer
             width="100%"
             height="100%"
+            minWidth={0}
+            minHeight={260}
           >
             <LineChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" />

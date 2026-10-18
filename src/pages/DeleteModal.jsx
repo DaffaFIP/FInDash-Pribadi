@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Spinner from "../components/Spinner";
 import useModalA11y from "../hooks/useModalA11y";
 
@@ -10,7 +10,7 @@ export default function DeleteModal({
     const [submitting, setSubmitting] = useState(false);
     const [isClosing, setIsClosing] = useState(false);
     const prevOpen = useRef(isOpen);
-    const onClose = () => setIsDeleteOpen(false);
+    const onClose = useCallback(() => setIsDeleteOpen(false), [setIsDeleteOpen]);
     const { modalRef, handleBackdropClick } = useModalA11y(isOpen, onClose);
 
     useEffect(() => {
