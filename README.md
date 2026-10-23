@@ -1,5 +1,8 @@
 # FInDash-Pribadi — Project Documentation
 
+Personal financial tracking dashboard and analytics application built with **React 19**, **Vite 8**, **Tailwind CSS v4**, **Firebase (Auth & Firestore)**, and a **Streaming AI Financial Assistant** powered by **Google Gemini**.
+
+---
 
 ## Table of Contents
 
@@ -10,11 +13,12 @@
 5. [Feature Inventory](#5-feature-inventory)
 6. [Authentication & Authorization](#6-authentication--authorization)
 7. [Database Documentation](#7-database-documentation)
-8. [API Documentation](#8-api-documentation)
+8. [API & AI Service Documentation](#8-api--ai-service-documentation)
 9. [Environment Variables](#9-environment-variables)
 10. [Local Development Guide](#10-local-development-guide)
-11. [Common Development Workflows](#11-common-development-workflows)
-12. [Important Design Decisions](#12-important-design-decisions)
+11. [Data Migration & Seeding Scripts](#11-data-migration--seeding-scripts)
+12. [Common Development Workflows](#12-common-development-workflows)
+13. [Important Design Decisions](#13-important-design-decisions)
 
 ---
 
@@ -22,27 +26,24 @@
 
 ### What This Application Does
 
-FInDash-Pribadi is a **personal financial tracking dashboard** that helps users log, visualize, and analyze their daily expenses. It provides:
+**FInDash-Pribadi** is a comprehensive personal finance tracking and budgeting platform designed to record, categorize, visualize, and analyze personal financial flows in Indonesian Rupiah (IDR).
 
-- **Transaction CRUD**: Add, edit, delete expense entries with title, category, amount, and date.
-- **Dashboard visualizations**: Monthly total header, daily line chart, and a category-distribution "brownie" grid.
-- **AI Financial Assistant**: A chat interface that answers questions about the user's spending using either a local LLM (Ollama) or cloud API.
+Key capabilities include:
 
-### Main Business Purpose
+- **Dual-Stream Ledger (Expense & Income)**: Log and manage both expenses and incomes with title, custom category, amount formatted in IDR, and WIB-standardized dates.
+- **Centralized Offline-First State**: Instant optimistic UI updates backed by Firestore cache and a localStorage-based offline mutation queue (`OfflineQueue.js`), which automatically re-synchronizes when back online.
+- **Dynamic Master Categories**: Create, color-code, customize, and edit custom spending categories per user.
+- **Multi-View Analytics & Trends**:
+  - **Ledger Summary**: Net monthly cashflow (`totalIncome - totalExpense`) with monthly navigation controls.
+  - **Interactive Charts**: Income vs Expense timeline comparisons (`FinanceChart.jsx`), category spending trends (`CategoryChart.jsx`), and a 10×10 proportional category breakdown grid (`Doughnut.jsx`).
+  - **Financial Calendar**: WIB-aware monthly calendar view (`Calendar.jsx`) showing daily income/expense markers, compact IDR badges (e.g. `38rb`, `9.4 jt`), and day-level transaction inspect modal.
+- **AI Financial Assistant**: A real-time conversational advisor (`AIChat.jsx`) leveraging **Google Gemini** via Server-Sent Events (SSE). It streams live reasoning/thought processes followed by concise financial analysis grounded in the user's latest transaction history.
+- **Mobile-First UX**: Responsive mobile navigation with a floating action button (FAB) triggering a bottom sheet (`QuickAddSheet.jsx`) for quick expense/income logging on touch devices.
+- **Data Portability**: Full two-way Excel (`.xlsx`) data export and import for both Expense and Income ledgers.
 
-The application is a **single-user personal finance tool** — not a multi-tenant SaaS. It is designed for an individual (the owner) to track daily spending in Indonesian Rupiah (IDR), organized by predefined categories.
+### Main Business Purpose & Users
 
-### Primary Users
-
-- **One person** (the developer-owner). The email/password authentication implies a single user or a small known set of users. There is no registration UI — credentials are managed directly in Firebase Console.
-
-### Core Workflows
-
-1. **Login** → Firebase email/password authentication.
-2. **Add Transaction** → Fill form with title, category, amount, date → Saved to Firestore.
-3. **View Dashboard** → See monthly total (`Header.jsx`), line chart (`Chart.jsx`), category grid (`Doughnut.jsx`), and transaction table (`Tabel.jsx`).
-4. **Edit / Delete** → Inline modal operations on table rows.
-5. **Ask AI** → Chat with an LLM that has context of the user's last 50 transactions.
+The application is tailored for personal financial health management. Data is user-scoped via Firebase Authentication UID, ensuring each authenticated user maintains an isolated ledger, personal category presets, and private AI chat context.
 
 ---
 
@@ -52,53 +53,29 @@ The application is a **single-user personal finance tool** — not a multi-tenan
 
 | Technology | Version | Purpose | Source |
 |---|---|---|---|
-| React | ^19.2.6 | UI framework | `package.json` |
-| Vite | ^8.0.12 | Build tool / dev server | `package.json` |
-| react-router-dom | ^7.15.1 | Client-side routing | `package.json` |
-| Recharts | ^3.8.1 | Line chart visualization | `package.json` |
-| lucide-react | ^1.16.0 | Icon library (edit/delete) | `package.json` |
-| react-markdown | ^10.1.0 | Markdown rendering in AI chat | `package.json` |
-| remark-gfm | ^4.0.1 | GitHub-flavored markdown for AI chat | `package.json` |
-| Tailwind CSS | CDN (latest) | Utility-first CSS | `index.html:14` |
-| Firebase JS SDK | ^12.13.0 | Auth + Firestore client | `package.json` |
+| **React** | `^19.2.6` | UI framework with Concurrent Mode & modern hooks | `package.json` |
+| **Vite** | `^8.0.12` | Next-generation frontend tooling and bundler | `package.json`, `vite.config.js` |
+| **react-router-dom** | `^7.15.1` | Client-side routing and protected route guards | `package.json`, `src/App.jsx` |
+| **Tailwind CSS v4** | `^4.3.3` | Utility-first styling via `@tailwindcss/vite` | `vite.config.js`, `src/index.css` |
+| **Recharts** | `^3.8.1` | Responsive chart visualizations (Line, Cartesian, Tooltips) | `src/pages/FinanceChart.jsx`, `src/pages/CategoryChart.jsx` |
+| **Lucide React** | `^1.16.0` | UI icon suite across mobile and desktop navigation | `package.json` |
+| **FontAwesome Free** | `^7.3.0` | Category icon support | `package.json`, `src/main.jsx` |
+| **XLSX (SheetJS)** | `^0.18.5` | Excel (.xlsx) workbook export and multi-sheet import | `src/pages/DataExportImport.jsx` |
+| **react-markdown** | `^10.1.0` | Markdown rendering for streaming AI responses | `src/pages/AIChat.jsx` |
+| **remark-gfm** | `^4.0.1` | GitHub Flavored Markdown support (tables, lists) | `src/pages/AIChat.jsx` |
+| **Firebase JS SDK** | `^12.13.0` | Client-side Auth and Firestore with offline cache | `src/firebase.js` |
 
-### Backend
+### Backend & Serverless
 
 | Technology | Version | Purpose | Source |
 |---|---|---|---|
-| Express | ^5.2.1 | HTTP server for AI API | `server/package.json` |
-| Firebase Admin SDK | ^13.10.0 | Server-side Firestore + Auth verification | `server/package.json` |
-| axios | ^1.16.1 | HTTP client for Ollama / OpenRouter | `server/package.json` |
-| express-rate-limit | ^8.5.2 | Rate limiting middleware | `server/package.json` |
-| cors | ^2.8.6 | CORS middleware | `server/package.json` |
-| dotenv | ^17.4.2 | Environment variable loading | `server/package.json` |
-
-### Serverless
-
-| Technology | Purpose | Source |
-|---|---|---|
-| Node.js `fetch` (native) | OpenRouter API calls in Vercel serverless | `api/ask.js` |
-
-### Database
-
-| Technology | Purpose |
-|---|---|
-| **Firebase Firestore** (NoSQL) | All persistent data (transactions collection) |
-
-### Authentication
-
-| Technology | Purpose |
-|---|---|
-| **Firebase Authentication** (email/password) | User identity |
-
-### Infrastructure
-
-| Service | Purpose | Source |
-|---|---|---|
-| **Vercel** | SPA hosting + serverless function | `vercel.json` |
-| **Firebase** | Auth + Firestore + Admin SDK | `src/firebase.js`, `server/server.js` |
-| **Ollama** (optional) | Local LLM inference (localhost:11434) | `server/server.js:259` |
-| **OpenRouter** (optional) | Cloud LLM API | `server/server.js:241`, `api/ask.js:22` |
+| **Express** | `^5.2.1` | Local development backend for AI orchestration | `server/server.js` |
+| **Google Gemini API** | `v1beta` | Generative AI completions (`gemini-3.5-flash-lite`) via OpenAI-compatible endpoint | `server/server.js`, `api/ask.js` |
+| **Firebase Admin SDK** | `^13.10.0` | Server-side credentials and Firestore access | `server/package.json` |
+| **Axios** | `^1.16.1` | Streaming HTTP client for server-side Gemini requests | `server/server.js` |
+| **express-rate-limit** | `^8.5.2` | IP-based request rate limiting (30 req/min) | `server/server.js` |
+| **CORS** | `^2.8.6` | Cross-Origin Resource Sharing handling | `server/server.js` |
+| **Vercel Serverless** | Node.js | Edge-deployed serverless function with SSE streaming | `api/ask.js`, `vercel.json` |
 
 ---
 
@@ -106,149 +83,103 @@ The application is a **single-user personal finance tool** — not a multi-tenan
 
 ### High-Level Architecture
 
-The application follows a **three-part monorepo** architecture:
-
 ```mermaid
-flowchart LR
-    subgraph FE[Browser - React SPA]
-        A1[React App]
-        A2[Firebase SDK]
-        A3[Recharts]
-        A4[AI Chat UI]
+flowchart TD
+    subgraph Client["React 19 SPA (Browser)"]
+        UI["UI Layer\n(Pages, Modals, QuickAddSheet)"]
+        CTX["FirestoreContext\n(Centralized State & Auto Sync)"]
+        QUEUE["OfflineQueue\n(localStorage Cache & Retry)"]
+        AUTH_CLIENT["Firebase Auth Client"]
+        FS_CLIENT["Firestore Client SDK"]
+        
+        UI --> CTX
+        CTX <--> QUEUE
+        CTX --> FS_CLIENT
+        UI --> AUTH_CLIENT
     end
 
-    subgraph BE[Local Backend]
-        B1[Express Server]
-        B2[Firebase Admin]
-        B3[Ollama]
+    subgraph FirebaseServices["Google Firebase Cloud"]
+        F_AUTH["Firebase Authentication\n(Email & Password)"]
+        F_STORE["Cloud Firestore NoSQL\n(expense, income, mastercategory)"]
     end
 
-    subgraph Vercel[Vercel Production]
-        C1[Serverless api/ask.js]
+    subgraph AIService["AI Assistant Subsystem"]
+        subgraph LocalDev["Local Development"]
+            EXP_SRV["Express Server (:3001)\n(Memory Map, Token Guard)"]
+        end
+        subgraph Production["Production Deployment"]
+            VERCEL_FN["Vercel Serverless\n(/api/ask)"]
+        end
+        GEMINI["Google Gemini API\n(generativelanguage.googleapis.com)"]
     end
 
-    subgraph Cloud[Cloud Services]
-        D1[Firebase Auth]
-        D2[Firestore]
-        D3[OpenRouter]
-    end
-
-    A1 --> A2
-    A2 --> D1
-    A2 --> D2
-    A1 --> A3
-    A1 --> A4
-    A4 -- local --> B1
-    A4 -- deployed --> C1
-    B1 --> B2
-    B1 --> B3
-    B1 --> D3
-    C1 --> D3
-    B2 --> D2
-    B2 --> D1
+    AUTH_CLIENT <--> F_AUTH
+    FS_CLIENT <--> F_STORE
+    
+    UI -- "Local AI (SSE)" --> EXP_SRV
+    UI -- "Production AI (SSE)" --> VERCEL_FN
+    EXP_SRV --> GEMINI
+    VERCEL_FN --> GEMINI
 ```
 
-### Request Flow
+### Data Flow & Offline Sync Lifecycle
 
 ```mermaid
 sequenceDiagram
+    autonumber
     participant U as User
-    participant B as React SPA
-    participant F as Firebase
-    participant S as Express Server
-    participant A as Ollama/OpenRouter
+    participant App as React UI
+    participant Ctx as FirestoreContext
+    participant Q as OfflineQueue (localStorage)
+    participant FS as Cloud Firestore
 
-    U->>B: Login
-    B->>F: signInWithEmailAndPassword()
-    F-->>B: ID Token
-    B-->>U: Authenticated
+    U->>App: Submits transaction (Expense / Income)
+    App->>Ctx: addExpense(data) / addIncome(data)
 
-    U->>B: View Dashboard
-    B->>F: getDocs(transactions)
-    F-->>B: Transaction data
-    B-->>U: Charts + Table
-
-    U->>B: Add transaction
-    B->>F: addDoc(transactions)
-    F-->>B: Success
-    B-->>U: Confirmed
-
-    U->>B: Open AI Chat
-    B->>S: POST /init-ai
-    S->>F: Read transactions
-    F-->>S: Transaction data
-    S-->>B: Initialized
-
-    U->>B: Ask question
-    B->>S: POST /ask-ai
-    S->>A: Forward messages
-    A-->>S: AI response
-    S-->>B: Answer
-    B-->>U: Display response
+    alt Browser is Online
+        Ctx->>FS: addDoc(collection, data)
+        FS-->>Ctx: Realtime snapshot update
+        Ctx-->>App: UI re-renders with committed record
+    else Browser is Offline
+        Ctx->>Q: addToQueue({ id, type, collection, data, status: 'pending' })
+        Ctx-->>App: Optimistic update with _pending: true flag
+        App-->>U: Shows item with 'pending' badge & StatusBanner
+        Note over Ctx,FS: Network reconnects (online event triggered)
+        Ctx->>Q: Read pending queue items
+        loop For each queued item
+            Ctx->>FS: setDoc / updateDoc / deleteDoc
+            FS-->>Ctx: Acknowledged
+            Ctx->>Q: removeFromQueue(item.id)
+        end
+        Ctx-->>App: Clears pending state & updates status banner
+    end
 ```
 
-### Data Flow
+### Streaming AI Request Sequence
 
 ```mermaid
-flowchart LR
-    subgraph Client[React App]
-        A1[AddData.jsx]
-        A2[Tabel.jsx]
-        A3[Chart.jsx]
-        A4[Doughnut.jsx]
-        A5[Header.jsx]
-        A6[AIChat.jsx]
+sequenceDiagram
+    autonumber
+    participant U as User
+    participant Chat as AIChat.jsx
+    participant API as AI Service (Express / Vercel)
+    participant Gemini as Google Gemini API
+
+    U->>Chat: Asks: "Berapa total belanja makanan bulan ini?"
+    Chat->>API: POST /ask-ai (with question & transaction context)
+    API->>Gemini: POST /chat/completions (stream=true)
+    
+    loop Server-Sent Events (SSE)
+        Gemini-->>API: Stream chunks (delta reasoning & delta content)
+        API-->>Chat: data: {"type":"reasoning", "text":"..."}
+        Chat-->>U: Live thinking process rendered
+        API-->>Chat: data: {"type":"content", "text":"..."}
+        Chat-->>U: Incremental answer rendered via ReactMarkdown
     end
 
-    subgraph Server[Express Backend]
-        B1[server.js]
-    end
-
-    subgraph AI[AI Providers]
-        C1[Ollama]
-        C2[OpenRouter]
-    end
-
-    DB[(Firestore)]
-
-    A1 -- write --> DB
-    A2 -- read/write --> DB
-    A3 -- read --> DB
-    A4 -- read --> DB
-    A5 -- read --> DB
-    A6 -- read --> DB
-    A6 -- ask AI --> B1
-    B1 -- admin read --> DB
-    B1 -- local LLM --> C1
-    B1 -- cloud LLM --> C2
+    API-->>Chat: data: {"type":"done", "content":"..."}
+    Chat-->>U: Finished rendering response
 ```
-
-### Service Boundaries
-
-| Service | Responsibility | Boundary |
-|---|---|---|
-| **React SPA** | UI rendering, client-side routing, direct Firestore CRUD, chart rendering | Browser |
-| **Express Server** | AI conversation memory, LLM provider abstraction, Firebase token verification | Localhost :3001 |
-| **Vercel Serverless** | AI proxy for production deployment (no memory) | `/api/ask` |
-| **Firebase Auth** | Email/password authentication, ID token issuance | Cloud |
-| **Firestore** | Persistent storage for all transaction data | Cloud |
-
-### Major Modules
-
-| Module | File(s) | Responsibility |
-|---|---|---|
-| **Auth** | `src/firebase.js`, `src/pages/Login.jsx`, `src/pages/ProtectedRoute.jsx` | Login/logout, route guarding, token management |
-| **Add Transaction** | `src/pages/AddData.jsx` | Form input → Firestore write |
-| **Dashboard** | `src/pages/Home.jsx` | Composition of Header, Chart, Doughnut, Table |
-| **Header Summary** | `src/pages/Header.jsx` | Current month total |
-| **Line Chart** | `src/pages/Chart.jsx` | Daily expense line chart with 7d/30d/all filter |
-| **Doughnut Chart** | `src/pages/Doughnut.jsx` | 10×10 category distribution grid |
-| **Transaction Table** | `src/pages/Tabel.jsx` | Paginated table with search, filter, edit, delete |
-| **AI Chat** | `src/pages/AIChat.jsx` | Chat UI with markdown rendering |
-| **Edit Modal** | `src/pages/EditModal.jsx` | Edit transaction overlay |
-| **Delete Modal** | `src/pages/DeleteModal.jsx` | Delete confirmation overlay |
-| **AI Server** | `server/server.js` | Express server, token verification, LLM orchestration |
-| **Serverless AI** | `api/ask.js` | Vercel function, OpenRouter proxy |
 
 ---
 
@@ -256,336 +187,287 @@ flowchart LR
 
 ```
 FInDash-Pribadi/
-├── api/                          # Vercel serverless functions (production AI proxy)
-│   └── ask.js                    #   POST /api/ask → OpenRouter
-├── public/                       # Static assets served as-is
+├── api/                                # Vercel Serverless Functions
+│   ├── ask.js                          #   Production AI endpoint (Gemini API + SSE streaming)
+│   └── package.json                    #   Serverless function metadata
+├── docs/                               # Architecture and Feature Specifications
+│   └── superpowers/                    #   Design docs and implementation plans
+│       ├── plans/                      #     Execution checklists (calendar, mobile UI)
+│       └── specs/                      #     Detailed UI/UX specifications
+├── public/                             # Public static assets
 │   ├── favicon.svg
 │   └── icons.svg
-├── server/                       # Express backend (local development AI server)
-│   ├── .env                      #   AI provider config (Ollama / OpenRouter keys)
-│   ├── package.json              #   Backend dependencies
-│   ├── server.js                 #   Express app: /init-ai, /ask-ai, /provider
-│   └── serviceAccountKey.json    #   Firebase Admin SDK private key (COMMITTED — see #12)
-├── src/                          # React frontend source
-│   ├── assets/                   #   Static images (hero.png, logos)
-│   ├── pages/                    #   All page/feature components
-│   │   ├── About.jsx             #     Wraps Login (seems like placeholder)
-│   │   ├── AddData.jsx           #     Add transaction form
-│   │   ├── AIChat.jsx            #     AI Financial Assistant
-│   │   ├── Doughnut.jsx           #     Category distribution grid
-│   │   ├── Chart.jsx             #     Recharts line chart
-│   │   ├── DeleteModal.jsx       #     Delete confirmation dialog
-│   │   ├── EditModal.jsx         #     Edit transaction dialog
-│   │   ├── ErrorBoundary.jsx     #     React error boundary
-│   │   ├── Header.jsx            #     Monthly spending summary
-│   │   ├── Home.jsx              #     Dashboard (composes Header+Chart+Doughnut+Tabel)
-│   │   ├── Login.jsx             #     Firebase email/password auth
-│   │   ├── ProtectedRoute.jsx    #     Auth guard wrapper
-│   │   └── Tabel.jsx             #     Transactions table with CRUD
-│   ├── App.jsx                   #   Root component: router, navbar, auth listener
-│   ├── App.css                   #   Empty (all styling via Tailwind classes)
-│   ├── firebase.js               #   Firebase client SDK init (Auth + Firestore)
-│   ├── index.css                 #   Empty
-│   └── main.jsx                  #   React entry point
-├── .env                          # Frontend Firebase config + AI API URL
-├── .gitignore
-├── eslint.config.js              # ESLint flat config (v10)
-├── index.html                    # Vite HTML entry (Tailwind CDN script)
-├── package.json                  # Frontend manifest + scripts
-├── vercel.json                   # Vercel SPA rewrites config
-└── vite.config.js                # Vite build configuration
+├── scripts/                            # Operational & Migration Utilities
+│   ├── migrate-category.mjs            #   Firestore batch data migration script
+│   └── seed-mastercategory.mjs         #   Default categories seeding script
+├── server/                             # Express.js Backend (Local AI orchestration)
+│   ├── package.json                    #   Backend dependencies
+│   ├── server.js                       #   Express API: /init-ai, /ask-ai (SSE), /provider
+│   └── serviceAccountKey.json          #   Firebase Admin credentials
+├── src/                                # React Frontend Application
+│   ├── components/                     #   Reusable Shared UI Components
+│   │   ├── MobileBottomNav.jsx         #     Mobile bottom tab navigation with FAB (+)
+│   │   ├── QuickAddSheet.jsx           #     Accessible slide-up drawer for rapid logging
+│   │   └── Spinner.jsx                 #     Loading indicator component
+│   ├── context/                        #   Application State & Data Layer
+│   │   ├── FirestoreContext.jsx        #     Realtime Firestore listener, CRUD, offline sync
+│   │   └── OfflineQueue.js             #     localStorage FIFO queue for pending offline writes
+│   ├── hooks/                          #   Custom React Hooks
+│   │   └── useModalA11y.js             #     A11y hook (Escape to close, focus trapping)
+│   ├── pages/                          #   Application Routes & Major Feature Screens
+│   │   ├── AddData.jsx                 #     Full transaction entry page (Income / Expense)
+│   │   ├── AIChat.jsx                  #     Streaming AI Financial Assistant interface
+│   │   ├── Analytics.jsx               #     Consolidated financial analysis hub
+│   │   ├── Calendar.jsx                #     WIB-aware financial calendar view
+│   │   ├── CategoryChart.jsx           #     Category expense time-series trends (Recharts)
+│   │   ├── ChangePassModal.jsx         #     User password change overlay
+│   │   ├── DataExportImport.jsx        #     Excel (.xlsx) import/export component
+│   │   ├── DeleteModal.jsx             #     Delete confirmation dialog with a11y support
+│   │   ├── Doughnut.jsx                #     10x10 proportional category breakdown grid
+│   │   ├── EditCategory.jsx            #     Category creator & editor modal with color picker
+│   │   ├── EditModal.jsx               #     Transaction edit dialog
+│   │   ├── ErrorBoundary.jsx           #     React error boundary fallback screen
+│   │   ├── ExpenseList.jsx             #     Searchable, filterable, paginated expense table
+│   │   ├── FinanceChart.jsx            #     Income vs Expense comparison chart (Recharts)
+│   │   ├── Header.jsx                  #     Monthly ledger summary card & month selector
+│   │   ├── Home.jsx                    #     Main dashboard (Ledger summary + transactions)
+│   │   ├── IncomeList.jsx              #     Searchable, filterable, paginated income table
+│   │   ├── Login.jsx                   #     Auth screen & account profile/settings dashboard
+│   │   ├── MasterCategory.jsx          #     Category manager (CRUD with color & icons)
+│   │   ├── ProtectedRoute.jsx          #     Route authentication wrapper
+│   │   └── SuccessModal.jsx            #     Feedback dialog for successful actions
+│   ├── utils/                          #   Utility Functions
+│   │   └── time.js                     #     WIB (UTC+7) timezone date normalizers
+│   ├── App.jsx                         #   Root component: routing, auth state, layout
+│   ├── firebase.js                     #   Client Firebase SDK initialization
+│   ├── index.css                       #   Tailwind CSS v4 stylesheet (@import "tailwindcss")
+│   └── main.jsx                        #   React application DOM mounting entrypoint
+├── .env                                # Root environment configuration (Frontend + Server)
+├── .gitignore                          # Git file exclusion rules
+├── eslint.config.js                    # ESLint 9/10 flat configuration
+├── FileTree.md                         # Reference project file map
+├── index.html                          # Vite HTML entry template
+├── package.json                        # Root npm manifest & scripts
+├── vercel.json                         # Vercel deployment & SPA route rewrite configuration
+└── vite.config.js                      # Vite build & Tailwind plugin configuration
 ```
-
-### Key Folder Responsibilities
-
-| Directory | Responsibility |
-|---|---|
-| `src/pages/` | All feature components. No formal component/hook/util separation — everything lives here. |
-| `server/` | Express backend. Only serves AI endpoints — does NOT proxy Firestore CRUD (client calls Firestore directly). |
-| `api/` | Vercel serverless. Single-function fallback for AI in production. |
-| `public/` | Static assets served from Vercel edge. |
 
 ---
 
 ## 5. Feature Inventory
 
-| Feature | Description | Entry Point | Related Files |
+| Feature | Description | Entry Point | Key Files |
 |---|---|---|---|
-| **Login / Logout** | Firebase email/password authentication with `onAuthStateChanged` listener | `Login.jsx` | `firebase.js`, `App.jsx`, `ProtectedRoute.jsx` |
-| **Add Transaction** | Form with title, category, amount, date → writes to Firestore | `AddData.jsx` | `firebase.js` |
-| **Dashboard View** | Composes Header, Chart, Doughnut, Table into a single page | `Home.jsx` | All dashboard components |
-| **Monthly Total** | Shows total expenses for the current month in IDR | `Header.jsx` | — |
-| **Line Chart** | Recharts `LineChart` with 7-day, 30-day, all-time filters | `Chart.jsx` | — |
-| **Category Grid** | 10×10 proportional grid showing category spending distribution | `Doughnut.jsx` | — |
-| **Transaction Table** | Paginated table with search (title), filter (category), edit/delete actions | `Tabel.jsx` | `EditModal.jsx`, `DeleteModal.jsx` |
-| **Edit Transaction** | Pre-populated modal form that calls `updateDoc` | `EditModal.jsx` | `Tabel.jsx` |
-| **Delete Transaction** | Confirmation dialog that calls `deleteDoc` | `DeleteModal.jsx` | `Tabel.jsx` |
-| **AI Financial Assistant** | Chat interface with transaction-aware LLM (local: Express+Ollama/OpenRouter, deployed: Vercel+OpenRouter) | `AIChat.jsx` | `server/server.js`, `api/ask.js` |
-| **AI Provider Switching** | Runtime toggle between Ollama and OpenRouter (local mode only) | `AIChat.jsx` | `server/server.js:310` |
-| **Error Boundary** | Catches React render errors with reload button | `ErrorBoundary.jsx` | `App.jsx` |
+| **User Authentication** | Email/Password login, logout, and auth state persistence via Firebase Auth | `/login` | `src/pages/Login.jsx`, `src/firebase.js`, `src/pages/ProtectedRoute.jsx` |
+| **Password Management** | Direct in-app password update dialog using Firebase credential reauthentication | Settings in `/login` | `src/pages/ChangePassModal.jsx` |
+| **Monthly Ledger Summary** | Real-time calculation of Total Expense, Total Income, and Net Balance with month navigation controls | `/home` | `src/pages/Header.jsx`, `src/context/FirestoreContext.jsx` |
+| **Add Transaction** | Full-form transaction recording supporting both Expense and Income, category picker, IDR currency masking, and date selection | `/adddata` | `src/pages/AddData.jsx`, `src/pages/SuccessModal.jsx` |
+| **Quick Add Sheet** | Mobile-first bottom drawer accessible via FAB (+) button with auto-focusing amount input and fast submit | Any screen (Mobile) | `src/components/QuickAddSheet.jsx`, `src/components/MobileBottomNav.jsx` |
+| **Expense Ledger** | Paginated table of expenses with full-text search, date-range filters, category filter, sorting, editing, and deletion | `/home` | `src/pages/ExpenseList.jsx`, `src/pages/EditModal.jsx`, `src/pages/DeleteModal.jsx` |
+| **Income Ledger** | Dedicated table for incoming revenue tracking with search, date filters, sorting, inline edit, and delete | `/home` | `src/pages/IncomeList.jsx` |
+| **Financial Calendar** | Monthly calendar displaying daily income/expense indicators, formatted values (`38rb`, `9.4 jt`), and day click inspect drawer | `/calendar` | `src/pages/Calendar.jsx`, `src/utils/time.js` |
+| **Financial Trend Chart** | Comparison line chart of Expenses vs Incomes over customizable time windows (7d, 30d, thisMonth, all-time) | `/analytics` | `src/pages/FinanceChart.jsx` |
+| **Category Trend Chart** | Multi-line trend chart showing expenses per category with dynamic color association and category toggling | `/analytics` | `src/pages/CategoryChart.jsx` |
+| **Category Distribution Grid** | 10×10 visual proportional breakdown grid representing category spending percentages | `/analytics` | `src/pages/Doughnut.jsx` |
+| **Master Category Manager** | Create, update, and delete custom spending categories with color picker and icon presets | Settings in `/login` | `src/pages/MasterCategory.jsx`, `src/pages/EditCategory.jsx` |
+| **Excel Export & Import** | Export transactions to multi-sheet Excel file (`FinDash-Data.xlsx`) and import `.xlsx` records back into Firestore | Settings in `/login` | `src/pages/DataExportImport.jsx` |
+| **AI Financial Advisor** | Streaming conversational assistant with real-time reasoning and Markdown tables, grounded in transaction data | `/ai` | `src/pages/AIChat.jsx`, `server/server.js`, `api/ask.js` |
+| **Offline Data & Queue** | Optimistic mutations with localStorage queuing and automatic background replay upon network reconnection | App-wide | `src/context/FirestoreContext.jsx`, `src/context/OfflineQueue.js` |
+| **WIB Time Standardization** | Guarantees consistent date handling under Western Indonesia Time (UTC+7) across all timezones | App-wide | `src/utils/time.js` |
+| **Modal Accessibility** | Traps focus inside open dialogs and enables closing via the `Escape` key | All modals | `src/hooks/useModalA11y.js` |
+| **Dark Mode Ready** | Comprehensive dark mode styling with Tailwind `dark:` variants across components | App-wide | `src/index.css`, `index.html` |
 
 ---
 
 ## 6. Authentication & Authorization
 
-### Login Flow
+### Authentication Architecture
 
-```mermaid
-sequenceDiagram
-    participant User
-    participant App as App.jsx
-    participant Firebase
-    participant Route as ProtectedRoute
+Authentication is powered by **Firebase Authentication** using email and password credentials.
 
-    User->>App: Visit any protected route
-    App->>Firebase: onAuthStateChanged()
-    Firebase-->>App: null (not logged in)
-    App->>Route: user={null}
-    Route->>User: Redirect to /login
-
-    User->>Login: Enter email + password
-    Login->>Firebase: signInWithEmailAndPassword()
-    Firebase-->>Login: UserCredential
-    Login-->>User: "Login berhasil!"
-
-    App->>Firebase: onAuthStateChanged()
-    Firebase-->>App: currentUser
-    App->>Route: user={FirebaseUser}
-    Route->>User: Render protected content
-```
-
-### Session Management
-
-- **No server-side sessions**. Firebase handles session tokens client-side.
-- The `onAuthStateChanged` callback in `App.jsx` (`src/App.jsx:19-24`) fires on page load and on auth state transitions.
-- A loading spinner is shown while auth state resolves (`App.jsx:26-31`).
-- The Firebase ID token is used for server authentication via `user.getIdToken()` in `AIChat.jsx` and verified server-side with `admin.auth().verifyIdToken()` in `server/server.js:58-91`.
-
-### Roles & Permissions
-
-**There are no roles or permissions**. Authentication is binary:
-
-| State | Access |
-|---|---|
-| `user !== null` | Full access to all routes and features |
-| `user === null` | Redirected to `/login`; cannot view any page |
-
-The `user` prop is passed from `App.jsx` down through all child components, but only `Tabel.jsx` uses it for conditional rendering (shows/hides the "Aksi" actions column) (`src/pages/Tabel.jsx` — `{user && <th>...`}).
-
-### Middleware
-
-- **Client-side**: `ProtectedRoute.jsx` checks `user` prop and redirects to `/login` if null.
-- **Server-side**: `verifyToken` middleware (`server/server.js:58-91`) checks `Authorization: Bearer <token>` header on all AI endpoints. Returns 401 if missing or invalid.
-- **Rate limiting**: `express-rate-limit` at 30 requests/minute/IP on all Express routes (`server/server.js:48-53`).
-
-### Auth Configuration
-
-- **Firebase project**: `findash-pribadi` (Firebase console)
-- **Auth method**: Email/Password only
-- **Admin SDK**: Service account key at `server/serviceAccountKey.json` (project: `findash-pribadi`)
+1. **State Persistence**: On initial load, `onAuthStateChanged` in [App.jsx](file:///E:/FInDash-Pribadi/src/App.jsx) detects existing sessions and provides the authenticated `user` object to [FirestoreProvider](file:///E:/FInDash-Pribadi/src/context/FirestoreContext.jsx).
+2. **Route Guarding**: All operational routes (`/home`, `/adddata`, `/calendar`, `/analytics`, `/ai`) are guarded by [ProtectedRoute.jsx](file:///E:/FInDash-Pribadi/src/pages/ProtectedRoute.jsx). Unauthenticated requests redirect automatically to `/login`.
+3. **Data Isolation**: All Firestore queries strictly scope data using the authenticated user's unique identifier:
+   ```javascript
+   query(collection(db, "expense"), where("uid", "==", user.uid))
+   ```
+4. **Password Updates**: Users can update their credentials in [ChangePassModal.jsx](file:///E:/FInDash-Pribadi/src/pages/ChangePassModal.jsx), which prompts for their current password, reauthenticates the user, and applies `updatePassword`.
 
 ---
 
 ## 7. Database Documentation
 
-### Database Type
+### Database Type & Design
 
-**Firebase Firestore** — NoSQL, document-oriented, serverless.
-
-### Collections
-
-There is a **single collection**: `transactions`.
-
-### Document Schema (Implicit — Defined by Usage)
-
-The schema is not declared anywhere; it emerges from how documents are written and read across the application.
-
-| Field | Type | Required | Written In | Read In |
-|---|---|---|---|---|
-| `title` | `string` | Yes | `AddData.jsx:42` | `Tabel.jsx`, `Header.jsx`, `Chart.jsx`, `Doughnut.jsx`, `server/server.js`, `AIChat.jsx` |
-| `category` | `string` (enum) | Yes | `AddData.jsx:43` | All readers |
-| `amount` | `number` | Yes | `AddData.jsx:44` | All readers |
-| `Date` | `Firebase Timestamp` | Yes | `AddData.jsx:47` | All readers (converted via `.toDate()`) |
-
-### Categories (Enum Values)
-
-Defined in `AddData.jsx:66-72` and used for filtering in `Tabel.jsx`:
-
-| Category | Description |
-|---|---|
-| `Jajan` | Snacks / eating out |
-| `Transport` | Transportation costs |
-| `Gadget` | Gadget / electronics |
-| `Olahraga` | Sports / fitness |
-| `Buku` | Books / education |
-| `Internet` | Internet / subscriptions |
-| `Lainnya` | Other / miscellaneous |
-
-### Data Access Patterns
-
-| Pattern | Method | Used By |
-|---|---|---|
-| Read all (no filter) | `getDocs(collection(db, "transactions"))` | `Header.jsx`, `Chart.jsx`, `Doughnut.jsx`, `AIChat.jsx` |
-| Read all (ordered by date desc) | `query(collection(db, "transactions"), orderBy("Date","desc"))` | `Tabel.jsx` |
-| Read (limited, server-side) | `db.collection("transactions").limit(50).get()` | `server/server.js` |
-| Create | `addDoc(collection(db, "transactions"), {...})` | `AddData.jsx` |
-| Update | `updateDoc(doc(db, "transactions", id), {...})` | `Tabel.jsx` |
-| Delete | `deleteDoc(doc(db, "transactions", id))` | `Tabel.jsx` |
-
-### Entity-Relationship Diagram
-
-Since this is a single-collection NoSQL database with no relations, the ERD is minimal:
+The application utilizes **Cloud Firestore** in serverless NoSQL mode. Documents are partitioned across three primary collections:
 
 ```mermaid
 erDiagram
-    TRANSACTIONS {
-        string id PK "auto-generated Firestore doc ID"
-        string title "e.g. 'Bakso Pak Budi'"
-        string category "enum: Jajan, Transport, Gadget, Olahraga, Buku, Internet, Lainnya"
-        number amount "in IDR"
-        timestamp Date "Firestore server timestamp"
-    }
     USERS {
         string uid PK "Firebase Auth UID"
-        string email "user's email"
+        string email "User email address"
     }
-    USERS ||--o{ TRANSACTIONS : owns
+
+    EXPENSE {
+        string id PK "Auto-generated document ID"
+        string uid FK "User UID owner"
+        string title "Item name / transaction title"
+        number amount "Cost in IDR"
+        string category "Name matching mastercategory"
+        timestamp Date "Transaction date (WIB)"
+    }
+
+    INCOME {
+        string id PK "Auto-generated document ID"
+        string uid FK "User UID owner"
+        string title "Income source title"
+        number amount "Earned amount in IDR"
+        timestamp Date "Transaction date (WIB)"
+    }
+
+    MASTERCATEGORY {
+        string id PK "Auto-generated document ID"
+        string uid FK "User UID owner"
+        string name "Category display name"
+        string color "Hex color code (#4F46E5)"
+        string icon "Optional icon identifier"
+    }
+
+    USERS ||--o{ EXPENSE : owns
+    USERS ||--o{ INCOME : owns
+    USERS ||--o{ MASTERCATEGORY : defines
 ```
 
-**Note**: The relationship between `USERS` and `TRANSACTIONS` is **implicit**. There is no `userId` field on transaction documents. The application operates as a single-user app, so no user-scoping is applied to queries.
+### Collection Schemas
 
-### Migration Strategy
+#### 1. `expense` Collection
 
-**No migration tooling exists.** Since Firestore is schemaless, schema changes are applied by writing new fields to documents. There are no migration scripts, seed files, or versioning.
-
----
-
-## 8. API Documentation
-
-### Express Server (Local) — `server/server.js`
-
-Base URL: `http://localhost:3001`
-
-#### `GET /`
-
-Health check.
-
-| | |
-|---|---|
-| **Auth** | None |
-| **Response** | `{ "message": "AI Server Running" }` |
-
-#### `POST /init-ai`
-
-Initializes AI memory for the authenticated user. Fetches last 50 transactions from Firestore via Admin SDK and builds a system prompt.
-
-| | |
-|---|---|
-| **Auth** | Required — `Authorization: Bearer <Firebase ID Token>` |
-| **Response (success)** | `{ "success": true, "message": "AI initialized" }` |
-| **Response (already init)** | `{ "success": true, "message": "Already initialized" }` |
-| **Response (error)** | `{ "error": "Init AI failed" }` (500) |
-
-#### `POST /ask-ai`
-
-Sends a user question to the configured AI provider (Ollama or OpenRouter) using the initialized memory.
-
-| | |
-|---|---|
-| **Auth** | Required — `Authorization: Bearer <Firebase ID Token>` |
-| **Request body** | `{ "question": "string" }` |
-| **Response (success)** | `{ "answer": "string" }` |
-| **Response (error)** | `{ "error": "Question harus diisi" }` (400), `{ "error": "AI belum diinit" }` (400), `{ "error": "AI Error" }` (500) |
-| **Rate limit** | 30 requests/minute/IP |
-
-#### `GET /provider`
-
-Returns the current AI provider.
-
-| | |
-|---|---|
-| **Auth** | Required — `Authorization: Bearer <Firebase ID Token>` |
-| **Response** | `{ "provider": "ollama" | "openrouter" }` |
-
-#### `POST /provider`
-
-Switches the AI provider at runtime.
-
-| | |
-|---|---|
-| **Auth** | Required — `Authorization: Bearer <Firebase ID Token>` |
-| **Request body** | `{ "provider": "ollama" | "openrouter" }` |
-| **Response (success)** | `{ "success": true, "provider": "ollama" }` |
-| **Response (error)** | `{ "error": "Provider harus 'ollama' atau 'openrouter'" }` (400) |
-
----
-
-### Vercel Serverless — `api/ask.js`
-
-Base URL: `/api/ask` (relative to deployment domain)
-
-#### `POST /api/ask`
-
-Proxies a full messages array to OpenRouter. Used in production/Vercel deployment.
-
-| | |
-|---|---|
-| **Auth** | None (public) |
-| **Request body** | `{ "messages": [{ "role": "system"|"user"|"assistant", "content": "string" }] }` |
-| **Response (success)** | `{ "answer": "string" }` |
-| **Response (error)** | `{ "error": "Messages required" }` (400), `{ "error": "OpenRouter API error (502)" }`, `{ "error": "AI Error" }` (500) |
-| **Model** | Default: `openai/gpt-4o-mini`, configurable via `OPENROUTER_MODEL` env var |
-
-#### `OPTIONS /api/ask`
-
-CORS preflight. Returns 200 with `Access-Control-Allow-Origin: *`.
-
----
-
-### Frontend Routes (React Router) — `App.jsx`
-
-| Path | Component | Protected | Notes |
+| Field | Type | Required | Description |
 |---|---|---|---|
-| `/` | `AddData` | Yes | Root path renders Add Transaction form |
-| `/home` | `Home` (Dashboard) | Yes | Main dashboard: Header + Chart + Doughnut + Table |
-| `/adddata` | `AddData` | Yes | Duplicate of `/` |
-| `/about` | `About` | Yes | Renders `<Login />` — seems like a placeholder |
-| `/login` | `Login` | No | Login/logout page |
-| `/ai` | `AIChat` | Yes | AI Financial Assistant |
+| `uid` | `string` | Yes | Firebase Auth UID of the record owner |
+| `title` | `string` | Yes | Description of expense (e.g. `"Makan Siang"`) |
+| `amount` | `number` | Yes | Expense amount in Indonesian Rupiah |
+| `category` | `string` | Yes | Category name linked to `mastercategory` |
+| `Date` | `Timestamp` / `Date` | Yes | Date of expenditure |
+
+#### 2. `income` Collection
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `uid` | `string` | Yes | Firebase Auth UID of the record owner |
+| `title` | `string` | Yes | Income source name (e.g. `"Gaji Bulanan"`) |
+| `amount` | `number` | Yes | Income amount in Indonesian Rupiah |
+| `Date` | `Timestamp` / `Date` | Yes | Date income was received |
+
+#### 3. `mastercategory` Collection
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `uid` | `string` | Yes | Firebase Auth UID of the owner |
+| `name` | `string` | Yes | Category display label (e.g. `"Pangan"`, `"Transport"`) |
+| `color` | `string` | Yes | Hex color value for charts (e.g. `"#4F46E5"`) |
+| `icon` | `string` | No | FontAwesome or icon class identifier |
+
+### Offline Queue Item Schema (`OfflineQueue.js`)
+
+When an action occurs without network connectivity, mutations are buffered in `localStorage` under `findash_offline_queue`:
+
+| Property | Type | Description |
+|---|---|---|
+| `id` | `string` | Client-generated unique mutation identifier (`client_...`) |
+| `type` | `"add" \| "update" \| "delete"` | Operation type |
+| `collection` | `"expense" \| "income" \| "mastercategory"` | Target Firestore collection |
+| `data` | `object` | Mutation payload |
+| `docId` | `string` | Firestore document ID (pre-allocated for additions) |
+| `status` | `"pending" \| "syncing" \| "failed"` | Synchronization lifecycle state |
+| `retryCount` | `number` | Retry attempts counter (up to 3 before marking failed) |
+| `createdAt` | `number` | Unix timestamp of offline creation |
+
+---
+
+## 8. API & AI Service Documentation
+
+### AI Architecture
+
+The AI subsystem provides natural language analysis of the user's spending habits. It uses **Google Gemini** (`gemini-3.5-flash-lite`) via an OpenAI-compatible SSE streaming endpoint.
+
+- **Local Development**: Proxied through Express backend at `http://localhost:3001`.
+- **Production (Vercel)**: Proxied through Serverless edge function at `/api/ask`.
+
+### Endpoints
+
+#### Express Server (`server/server.js`) — Localhost :3001
+
+##### `POST /init-ai`
+Initializes per-user memory context by ingesting the latest user transaction records.
+- **Request Body**: `{ "transactions": [{ "title": "...", "amount": 10000, "type": "expense", "category": "Pangan", "date": "..." }] }`
+- **Response**: `{ "success": true, "message": "AI initialized" }`
+
+##### `POST /ask-ai`
+Streams the AI's reasoning and response for a given question using Server-Sent Events (SSE).
+- **Request Body**: `{ "question": "Berapa pengeluaran terbesar saya?" }`
+- **SSE Stream Output**:
+  - `data: {"type": "reasoning", "text": "Analyzing transactions..."}`
+  - `data: {"type": "content", "text": "Pengeluaran terbesar Anda adalah..."}`
+  - `data: {"type": "done", "content": "...", "reasoning": "...", "provider": "gemini", "model": "gemini-3.5-flash-lite"}`
+
+##### `GET /provider`
+Inspect active provider and configured Gemini model.
+- **Response**: `{ "provider": "gemini", "model": "gemini-3.5-flash-lite" }`
+
+---
+
+#### Vercel Serverless Function (`api/ask.js`) — Production
+
+##### `POST /api/ask`
+Stateless SSE streaming function for production deployments on Vercel.
+- **Request Body**: `{ "messages": [{ "role": "system"|"user", "content": "..." }] }`
+- **Headers**:
+  - `Content-Type: text/event-stream; charset=utf-8`
+- **Stream Output**: Emits identical `reasoning`, `content`, and `done` SSE events directly from Google Gemini.
 
 ---
 
 ## 9. Environment Variables
 
-### Frontend (`/.env`)
+The project uses a unified root `.env` file that configures both the frontend Vite build and the local Express server.
 
-| Variable | Required | Purpose | Source |
-|---|---|---|---|
-| `VITE_FIREBASE_API_KEY` | Yes | Firebase Web API key | `src/firebase.js:7` |
-| `VITE_FIREBASE_AUTH_DOMAIN` | Yes | Firebase Auth domain | `src/firebase.js:8` |
-| `VITE_FIREBASE_PROJECT_ID` | Yes | Firebase project ID | `src/firebase.js:9` |
-| `VITE_FIREBASE_STORAGE_BUCKET` | Yes | Firebase storage bucket | `src/firebase.js:10` |
-| `VITE_FIREBASE_MESSAGING_SENDER_ID` | Yes | Firebase sender ID | `src/firebase.js:11` |
-| `VITE_FIREBASE_APP_ID` | Yes | Firebase app ID | `src/firebase.js:12` |
-| `VITE_AI_API_URL` | No (default: `http://localhost:3001`) | Express server URL for AI | `src/pages/AIChat.jsx:9` |
+### Configuration Reference
 
-### Backend (`/server/.env`)
+```env
+# ==========================================
+# Frontend Firebase Web Configuration (Vite)
+# ==========================================
+VITE_FIREBASE_API_KEY=AIzaSy...
+VITE_FIREBASE_AUTH_DOMAIN=findash-pribadi.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=findash-pribadi
+VITE_FIREBASE_STORAGE_BUCKET=findash-pribadi.appspot.com
+VITE_FIREBASE_MESSAGING_SENDER_ID=1234567890
+VITE_FIREBASE_APP_ID=1:1234567890:web:...
 
-| Variable | Required | Purpose | Source |
-|---|---|---|---|
-| `AI_PROVIDER` | No (default: `ollama`) | Which LLM provider to use | `server/server.js:35` |
-| `OPENROUTER_API_KEY` | Conditional (required for OpenRouter) | OpenRouter API key | `server/server.js:235` |
-| `OLLAMA_MODEL` | No (default: `gemma4:e2b`) | Ollama model name | `server/server.js:261` |
-| `OPENROUTER_MODEL` | No (default: `google/gemma-3-27b-it:free`) | OpenRouter model name | `server/server.js:243` |
-| `CORS_ORIGIN` | No (default: `http://localhost:5173`) | Allowed CORS origin | `server/server.js:41` |
-| `FIREBASE_SERVICE_ACCOUNT` | No (fallback: file) | Service account JSON string | `server/server.js:16-17` |
+# ==========================================
+# AI Service Configuration
+# ==========================================
+# Local development AI URL (leave blank in production to use relative /api/ask)
+VITE_AI_API_URL=http://localhost:3001
 
-### Vercel Environment (Set in Vercel Dashboard)
+# Google Gemini API Key (Required for server and serverless AI)
+GEMINI_API_KEY=AIzaSy...
 
-| Variable | Required | Purpose | Source |
-|---|---|---|---|
-| `OPENROUTER_API_KEY` | Yes (for deployed AI) | OpenRouter API key for serverless function | `api/ask.js:17` |
-| `OPENROUTER_MODEL` | No (default: `openai/gpt-4o-mini`) | Model for deployed mode | `api/ask.js:29` |
+# Gemini Model Selection (default: gemini-3.5-flash-lite)
+GEMINI_MODEL=gemini-3.5-flash-lite
+
+# ==========================================
+# Firebase Admin Credentials (Server)
+# ==========================================
+FIREBASE_PROJECT_ID=findash-pribadi
+FIREBASE_CLIENT_EMAIL=firebase-adminsdk-...@findash-pribadi.iam.gserviceaccount.com
+# Optional: inline private key JSON string if not using serviceAccountKey.json file
+# FIREBASE_SERVICE_ACCOUNT={"type":"service_account",...}
+
+# Optional: CORS allowed origin (defaults to http://localhost:5173)
+CORS_ORIGIN=http://localhost:5173
+```
 
 ---
 
@@ -593,215 +475,154 @@ CORS preflight. Returns 200 with `Access-Control-Allow-Origin: *`.
 
 ### Prerequisites
 
-- Node.js >= 18 (tested with 18+ for native `fetch` support — `api/ask.js` uses it)
-- npm >= 9
-- (Optional) Ollama installed locally for local LLM mode
-- A Firebase project with:
-  - Email/Password authentication enabled
-  - Firestore database created
-  - Web app registered (for client SDK config)
-  - Service account key generated (for Admin SDK)
+- **Node.js**: v18.0.0 or higher
+- **npm**: v9.0.0 or higher
+- **Firebase Project**: Firestore and Email/Password Auth enabled
+- **Google Gemini API Key**: From [Google AI Studio](https://aistudio.google.com/)
 
-### Installation
+### Step-by-Step Installation
 
-```bash
-# Clone the repository
-git clone https://github.com/DaffaFIP/FInDash-Pribadi.git
-cd FInDash-Pribadi
+1. **Clone the repository**:
+   ```bash
+   git clone https://github.com/DaffaFIP/FInDash-Pribadi.git
+   cd FInDash-Pribadi
+   ```
 
-# Install frontend dependencies
-npm install
+2. **Install frontend and backend dependencies**:
+   ```bash
+   npm install
+   cd server && npm install && cd ..
+   ```
 
-# Install server dependencies
-cd server && npm install && cd ..
+3. **Configure environment variables**:
+   Create or verify your `.env` file in the root directory using the template shown in [Section 9](#9-environment-variables). Ensure `GEMINI_API_KEY` and Firebase credentials are filled.
 
-# Create environment files
-# Root .env already exists — update with your Firebase config
-# server/.env already exists — update AI provider settings
-```
+4. **Add Firebase Admin Service Account Key (for local AI)**:
+   Place your Firebase service account JSON file at `server/serviceAccountKey.json`.
 
-### Setup
+5. **Start the development servers**:
+   ```bash
+   npm run dev
+   ```
+   This runs both the Vite frontend server on `http://localhost:5173` and the Express AI backend on `http://localhost:3001` concurrently.
 
-1. **Firebase Configuration**: Ensure the `.env` file has your Firebase Web SDK values (or use the existing ones).
-2. **Firebase Admin SDK**: Place your service account key at `server/serviceAccountKey.json` (or set `FIREBASE_SERVICE_ACCOUNT` env var).
-3. **AI Provider (optional)**:
-   - For Ollama: Install Ollama, pull a model (e.g. `gemma4:e2b`), ensure it runs on `localhost:11434`.
-   - For OpenRouter: Set `OPENROUTER_API_KEY` in `server/.env`.
+### Useful NPM Scripts
 
-### Running Locally
-
-```bash
-# Run both frontend Vite dev server and Express backend concurrently
-npm run dev
-
-# Or run them separately:
-npm run dev:fe      # Frontend only (Vite on :5173)
-npm run dev:server  # Backend only (Express on :3001)
-```
-
-The `dev` script (`package.json:7`) runs:
-```bash
-cd server && npm install && cd .. && concurrently -n fe,server -c cyan,yellow "vite" "node server/server.js"
-```
-
-This auto-installs server dependencies, then starts both Vite (frontend on `:5173`) and Express (backend on `:3001`).
-
-### Using the Application
-
-1. Open `http://localhost:5173`
-2. Log in with Firebase credentials (managed in Firebase Console)
-3. Add transactions via the form at `/` or `/adddata`
-4. View dashboard at `/home`
-5. Chat with AI at `/ai`
-
-### Testing
-
-**There is no testing infrastructure.** Neither `package.json` has testing dependencies, no test files exist, and no test script is configured. The server's test script is a placeholder (`echo "Error: no test specified" && exit 1`).
-
-### Build
-
-```bash
-npm run build
-```
-
-Produces a static site in `dist/` (Vite output). The build is a standard Vite React build — single `index.html`, hashed JS/CSS bundles in `dist/assets/`.
-
-### Deployment
-
-The project is configured for **Vercel** deployment:
-
-1. Connect the GitHub repo to Vercel.
-2. Set environment variables in Vercel Dashboard:
-   - Frontend vars: `VITE_FIREBASE_*`, `VITE_AI_API_URL` (set to your Vercel domain)
-   - Serverless vars: `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`
-3. Deploy. Vercel will:
-   - Build the frontend with `vite build`
-   - Deploy `dist/` as static hosting
-   - Deploy `api/ask.js` as a serverless function at `/api/ask`
-4. SPA rewrites are handled by `vercel.json` — all non-`/api` routes serve `index.html`.
-
-**Important**: The Express server (`server/`) is NOT deployed to Vercel. The AI chat falls back to the `/api/ask` serverless function in production. The provider switching feature is local-only.
+| Command | Action |
+|---|---|
+| `npm run dev` | Installs server deps and starts Vite + Express concurrently |
+| `npm run dev:fe` | Starts frontend Vite dev server only (`:5173`) |
+| `npm run dev:server` | Starts Express AI server only (`:3001`) |
+| `npm run build` | Compiles production assets into `dist/` |
+| `npm run preview` | Previews production build locally |
+| `npm run lint` | Runs ESLint analysis across the repository |
+| `npm run migrate:category` | Executes category migration script |
 
 ---
 
-## 11. Common Development Workflows
+## 11. Data Migration & Seeding Scripts
 
-### How to Add a New Feature
+The project includes standalone utility scripts in `scripts/` to seed initial data and migrate legacy records without requiring external tools:
 
-1. **Identify where it fits**: All components are in `src/pages/`. If the feature is a new page, add a new file there.
-2. **Create the component**: Use the same pattern as existing pages — functional component, `useState`/`useEffect` hooks.
-3. **Add a route**: In `src/App.jsx`, add a `<Route>` inside the `<Routes>` block, wrapping with `<ProtectedRoute>` if auth is needed.
-4. **Add a nav link**: In the navbar section of `App.jsx`, add a `<Link>`.
-5. **Style with Tailwind**: Use Tailwind utility classes directly (loaded via CDN).
+### 1. Seeding Master Categories (`scripts/seed-mastercategory.mjs`)
 
-Example — adding an "Analytics" page:
+Seeds the default Indonesian financial categories for a user (`Pangan`, `Transport`, `Internet`, `Gadget`, `Buku`, `Olahraga`, `Hiburan`, `Lainnya`) with pre-assigned color codes directly via Firestore REST API:
+
+```bash
+node scripts/seed-mastercategory.mjs
+```
+
+### 2. Category Migration (`scripts/migrate-category.mjs`)
+
+Scans documents in the `expense` collection and patches legacy category names (e.g. migrating legacy `"Jajan"` records to `"Pangan"`):
+
+```bash
+npm run migrate:category
+# or
+node scripts/migrate-category.mjs
+```
+
+---
+
+## 12. Common Development Workflows
+
+### Adding a New Screen or Route
+
+1. Create your component in `src/pages/MyFeature.jsx`.
+2. Wrap with standard layout styling (`min-h-screen bg-slate-100 dark:bg-slate-900 p-3 sm:p-6`).
+3. Register the route in [src/App.jsx](file:///E:/FInDash-Pribadi/src/App.jsx):
+   ```jsx
+   <Route
+     path="/my-feature"
+     element={
+       <ProtectedRoute user={user}>
+         <MyFeature user={user} />
+       </ProtectedRoute>
+     }
+   />
+   ```
+4. Add desktop nav link in the `<nav>` section and mobile icon in [src/components/MobileBottomNav.jsx](file:///E:/FInDash-Pribadi/src/components/MobileBottomNav.jsx).
+
+### Consuming and Mutating Ledger Data
+
+Do not invoke Firebase Firestore methods directly in UI components. Instead, consume the centralized context hook:
+
 ```jsx
-// src/pages/Analytics.jsx
-export default function Analytics({ user }) {
-  return <div className="p-6 bg-slate-100 min-h-screen">...</div>;
+import { useFirestore } from "../context/FirestoreContext";
+
+export default function MyComponent() {
+  const { 
+    expense, 
+    income, 
+    mastercategory, 
+    isOnline, 
+    addExpense, 
+    deleteExpense 
+  } = useFirestore();
+
+  // Access data
+  const expenses = expense.data;
+  const isLoading = expense.loading;
+
+  // Perform mutations (works seamlessly online and offline)
+  const handleCreate = async () => {
+    await addExpense({
+      title: "Kopi",
+      amount: 25000,
+      category: "Pangan",
+      Date: new Date(),
+    });
+  };
 }
-
-// src/App.jsx
-<Route path="/analytics" element={
-  <ProtectedRoute user={user}><Analytics user={user} /></ProtectedRoute>
-} />
 ```
 
-### How to Create a New API
+---
 
-The Express server (`server/server.js`) is the only custom API. To add a new endpoint:
+## 13. Important Design Decisions
 
-1. Add a route handler after existing ones.
-2. Use `verifyToken` middleware if auth is needed.
-3. Follow the existing error handling pattern (try/catch with JSON error responses).
+### 1. Centralized React Context (`FirestoreContext`) vs External State Library
+- **Decision**: Implemented `FirestoreProvider` using native React Context with realtime Firestore `onSnapshot` listeners and `getDocs` cache.
+- **Rationale**: Eliminates the overhead and bundle size of Redux or Zustand while solving redundant network fetches across components. All ledger calculations (totals, calendar markers, charts) derive reactively from a single source of truth.
 
-Example:
-```js
-app.post("/analyze", verifyToken, async (req, res) => {
-  try {
-    const { data } = req.body;
-    // ... logic ...
-    res.json({ result: "..." });
-  } catch (err) {
-    console.log(err);
-    res.status(500).json({ error: "Analysis failed" });
-  }
-});
-```
+### 2. Offline-First Architecture with Local Storage Queue
+- **Decision**: Developed `OfflineQueue.js` for queuing mutations during network dropouts, paired with Firestore's `enableNetwork` and `disableNetwork` lifecycle handlers.
+- **Rationale**: Financial tracking apps are frequently used on mobile connections in transit. Users can log expenses with zero latency, even offline; transactions receive an optimistic UI state and automatically flush to Firestore when connectivity returns.
 
-### How to Add a New Database Table
+### 3. Tailwind CSS v4 with Vite Integration
+- **Decision**: Migrated from legacy CDN scripts to native Tailwind CSS v4 via `@tailwindcss/vite` and `@import "tailwindcss";`.
+- **Rationale**: Eliminates runtime script overhead, enables tree-shaking and production bundle optimization, and simplifies dark mode support (`dark:` selector styling) without complex configuration files.
 
-Since Firestore is schemaless, "adding a table" means adding a new collection:
+### 4. Google Gemini API with Server-Sent Events (SSE)
+- **Decision**: Standardized on Google Gemini (`gemini-3.5-flash-lite`) using SSE streaming for both local Express development and production Vercel serverless deployment.
+- **Rationale**: Provides fast, cost-effective inference with native streaming capability. Users observe live thinking/reasoning before the final answer arrives, creating an engaging, responsive chat experience.
 
-1. In the relevant component, use `collection(db, "newCollection")` to reference it.
-2. Use `addDoc`, `getDocs`, `updateDoc`, `deleteDoc` as needed (import from `firebase/firestore`).
-3. There are no migrations to run — new collections are created on first document write.
+### 5. Western Indonesia Time (WIB) Standardization
+- **Decision**: Centralized timezone calculations under `src/utils/time.js` (`todayWIB()`, `nowWIB()`).
+- **Rationale**: Personal expense date calculations often suffer off-by-one errors when users travel or when servers evaluate UTC timestamps. Normalizing to UTC+7 guarantees date consistency across calendar displays, monthly aggregates, and chart groupings.
 
-If you need to add a new field to the `transactions` document, simply include it in the object passed to `addDoc` or `updateDoc`. Old documents will simply lack the field — handle this with optional chaining in readers.
+---
 
-### How to Deploy Changes
+## License & Credits
 
-1. Push/merge to the `main` branch.
-2. Vercel auto-deploys from the linked GitHub repository.
-3. For Express server changes: these only affect local development. For production changes, modify `api/ask.js` (the serverless function).
-4. For Firestore security rules: update in Firebase Console (not part of this repo).
-
-## 12. Important Design Decisions
-
-### Why Firebase Firestore Instead of SQL?
-
-The application tracks a single collection of simple transaction records with no complex relationships. Firestore provides:
-- Zero-configuration setup (no schema, no migrations)
-- Real-time capabilities (not currently used, but available)
-- Tight integration with Firebase Auth
-- Serverless scaling (no database server to manage)
-
-**Trade-off**: No relational queries, no aggregation (SUM, GROUP BY), no server-side pagination. All aggregation (monthly totals, category breakdowns, date grouping) happens client-side in `useMemo` hooks.
-
-### Why Dual AI Architecture (Express + Vercel Serverless)?
-
-The Express server (`server/server.js`) provides:
-- Per-user conversation memory (in-memory `Map`)
-- Runtime provider switching (Ollama ↔ OpenRouter)
-- Longer timeouts (300s for OpenRouter, 600s for Ollama)
-
-The Vercel serverless function (`api/ask.js`) provides:
-- Zero-config production deployment (Vercel handles it)
-- No server management
-- Stateless (each request is independent — messages are sent client-side)
-
-The client (`AIChat.jsx`) auto-detects which mode to use via `window.location.hostname` — if localhost, use Express; otherwise use Vercel.
-
-**Trade-off**: The deployed version has no conversation memory and no provider switching. Each request sends the full message history.
-
-### Why Client-Direct Firestore Access Instead of a Backend API?
-
-The frontend reads and writes Firestore directly using the client SDK (`firebase/firestore`) rather than routing through the Express server. The Express server is only used for AI endpoints.
-
-**Why**: CRUD operations are simpler and faster without a backend proxy. Firebase Security Rules handle access control. The AI server needs Admin SDK access to read transactions for the LLM context, but it uses its own service account, not user credentials.
-
-**Trade-off**: No server-side validation, no audit logging, no ability to add business logic to CRUD operations.
-
-### Why No State Management Library?
-
-The application has a simple data flow: fetch once on mount, display in charts/table, mutate via modals. React's built-in `useState` and `useEffect` suffice for this scope.
-
-**Trade-off**: As seen in the repeated data fetching across `Header.jsx`, `Chart.jsx`, `Doughnut.jsx`, and `Tabel.jsx` — each component independently fetches the same data. A shared state solution (React Context, React Query, or Zustand) would reduce network calls.
-
-### Why Tailwind via CDN Instead of npm?
-
-The CDN script tag (`index.html:14`) requires no build configuration. It was likely the fastest way to add utility CSS to a Vite project without installing PostCSS, Tailwind CLI, and configuring the Vite plugin.
-
-**Trade-off**: No tree-shaking (all Tailwind classes are included), no custom config (colors, spacing, breakpoints cannot be customized without the npm package), and a runtime performance cost from the CDN script.
-
-### Why No Testing?
-
-The project is a personal tool. The developer presumably tests manually. There are no other contributors who would benefit from automated testing.
-
-**Trade-off**: Regression risk on every change. No safety net for refactoring.
-
-### Why JavaScript Instead of TypeScript?
-
-Likely developer preference or faster prototyping. The application is small enough that TypeScript's benefits (type safety, autocompletion) are less critical.
-
-**Trade-off**: No type checking for Firestore document shapes, no IDE autocompletion for props, runtime errors that TypeScript would catch at compile time.
+- Developed and maintained by **Daffa Faadihilah** ([daffafip.my.id](https://daffafip.my.id)).
+- Created for personal financial tracking and analytics.

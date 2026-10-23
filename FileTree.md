@@ -4,21 +4,39 @@
 ├── api/
 │   ├── ask.js
 │   └── package.json
+├── docs/
+│   └── superpowers/
+│       ├── plans/
+│       │   ├── 2026-08-01-calendar-page.md
+│       │   └── 2026-10-18-mobile-anti-slop-ui-implementation.md
+│       └── specs/
+│           ├── 2026-08-01-calendar-page-design.md
+│           └── 2026-10-18-mobile-anti-slop-ui-design.md
 ├── public/
-│   └── favicon.svg
+│   ├── favicon.svg
+│   └── icons.svg
 ├── scripts/
 │   ├── migrate-category.mjs
 │   └── seed-mastercategory.mjs
 ├── server/
-│   ├── .env
 │   ├── package.json
-│   └── server.js
+│   ├── server.js
+│   └── serviceAccountKey.json
 ├── src/
-│   ├── hooks/ 
-│   │   └── useOffline.js
+│   ├── components/
+│   │   ├── MobileBottomNav.jsx
+│   │   ├── QuickAddSheet.jsx
+│   │   └── Spinner.jsx
+│   ├── context/
+│   │   ├── FirestoreContext.jsx
+│   │   └── OfflineQueue.js
+│   ├── hooks/
+│   │   └── useModalA11y.js
 │   ├── pages/
 │   │   ├── AddData.jsx
 │   │   ├── AIChat.jsx
+│   │   ├── Analytics.jsx
+│   │   ├── Calendar.jsx
 │   │   ├── CategoryChart.jsx
 │   │   ├── ChangePassModal.jsx
 │   │   ├── DataExportImport.jsx
@@ -36,15 +54,18 @@
 │   │   ├── MasterCategory.jsx
 │   │   ├── ProtectedRoute.jsx
 │   │   └── SuccessModal.jsx
+│   ├── utils/
+│   │   └── time.js
 │   ├── App.jsx
 │   ├── firebase.js
+│   ├── index.css
 │   └── main.jsx
 ├── .env
 ├── .gitignore
-├── AGENTS.md
 ├── eslint.config.js
 ├── index.html
 ├── package.json
+├── README.md
 ├── vercel.json
 └── vite.config.js
 ```
