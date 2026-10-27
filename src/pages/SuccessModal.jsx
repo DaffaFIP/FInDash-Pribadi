@@ -11,9 +11,9 @@ export default function SuccessModal({ isOpen, onClose, message = "Data updated 
 
   return (
     <>
-      <style>{`@keyframes popup { 0% { transform: scale(0.7); opacity: 0; } 100% { transform: scale(1); opacity: 1; } } .animate-popup { animation: popup 0.3s ease-out; }`}</style>
-      <div className="fixed top-4 left-1/2 -translate-x-1/2 sm:left-auto sm:right-4 sm:translate-x-0 z-50">
-        <div className="animate-popup w-80 rounded-2xl bg-white dark:bg-slate-800 shadow-xl overflow-hidden">
+      <style>{`@keyframes toast-drop { 0% { transform: translateY(-120%); opacity: 0; } 60% { transform: translateY(8px); opacity: 1; } 100% { transform: translateY(0); opacity: 1; } } .animate-toast-drop { animation: toast-drop 0.35s ease-out; }`}</style>
+      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 sm:left-auto sm:right-4 sm:translate-x-0 z-[60]">
+        <div className="animate-toast-drop w-[calc(100vw-2rem)] max-w-sm rounded-2xl bg-white dark:bg-slate-800 shadow-xl ring-1 ring-slate-900/5 dark:ring-white/10 overflow-hidden">
           <div className="flex items-center gap-3 p-4">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
               <svg className="h-5 w-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

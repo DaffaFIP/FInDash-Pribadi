@@ -3,6 +3,7 @@ import {
   Routes,
   Route,
   Link,
+  Navigate,
   useLocation,
 } from 'react-router-dom'
 
@@ -17,11 +18,32 @@ import ErrorBoundary from "./pages/ErrorBoundary";
 import { FirestoreProvider, useFirestore } from "./context/FirestoreContext";
 import MobileBottomNav from './components/MobileBottomNav'
 import QuickAddSheet from './components/QuickAddSheet'
+import SuccessModal from './pages/SuccessModal'
 import { Sparkles } from 'lucide-react'
 
 import { useState, useEffect } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "./firebase";
+
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(
+    () => window.matchMedia("(max-width: 767px)").matches
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const onChange = (e) => setIsMobile(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  return isMobile;
+}
+
+function IndexRedirect() {
+  const isMobile = useIsMobile();
+  return <Navigate to={isMobile ? "/home" : "/adddata"} replace />;
+}
 
 function StatusBanner() {
   const { isOnline, expense, income } = useFirestore();
@@ -122,6 +144,13 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [showNavbar, setShowNavbar] = useState(true);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState("");
+  const [showToast, setShowToast] = useState(false);
+
+  const handleQuickSaved = () => {
+    setToastMsg("Transaksi berhasil disimpan");
+    setShowToast(true);
+  };
 
   // check firebase auth state
   useEffect(() => {
@@ -198,7 +227,7 @@ export default function App() {
 
           {/* Logo */}
           <Link
-            to="/"
+            to="/home"
             className="text-xl font-bold text-indigo-600 sm:text-2xl"
           >
             FinanceApp
@@ -255,7 +284,7 @@ export default function App() {
           path="/"
           element={
             <ProtectedRoute user={user}>
-              <AddData />
+              <IndexRedirect />
             </ProtectedRoute>
           }
         />
@@ -325,6 +354,12 @@ export default function App() {
       <QuickAddSheet
         isOpen={quickAddOpen}
         onClose={() => setQuickAddOpen(false)}
+        onSaved={handleQuickSaved}
+      />
+      <SuccessModal
+        isOpen={showToast}
+        onClose={() => setShowToast(false)}
+        message={toastMsg}
       />
 
       </div>

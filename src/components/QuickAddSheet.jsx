@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { X, Check, ChevronDown } from "lucide-react";
+import { X, ChevronDown } from "lucide-react";
 import { useFirestore } from "../context/FirestoreContext";
 import useModalA11y from "../hooks/useModalA11y";
 import Spinner from "./Spinner";
@@ -23,14 +23,12 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
   const [date, setDate] = useState(getTodayString);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
-  const [showSuccessToast, setShowSuccessToast] = useState(false);
 
   const amountInputRef = useRef(null);
 
   const handleClose = () => {
     if (submitting) return;
     setErrorMsg("");
-    setShowSuccessToast(false);
     setTitle("");
     setAmount("");
     setCategory("");
@@ -94,14 +92,8 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
         await addIncome(payload);
       }
 
-      setShowSuccessToast(true);
       if (onSaved) onSaved(payload);
-
-      // Short delay for user to register confirmation before dismissing
-      setTimeout(() => {
-        setShowSuccessToast(false);
-        onClose();
-      }, 600);
+      handleClose();
     } catch {
       setErrorMsg("Gagal menyimpan transaksi. Silakan coba lagi.");
     } finally {
@@ -139,11 +131,6 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
             <h2 id="quick-add-title" className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               Catat Transaksi
             </h2>
-            {showSuccessToast && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-400">
-                <Check size={12} /> Tersimpan
-              </span>
-            )}
           </div>
           <button
             type="button"
