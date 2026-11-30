@@ -10,7 +10,7 @@ import {
 import { useFirestore } from "../context/FirestoreContext";
 import { todayWIB } from "../utils/time";
 
-export default function Doughnut() {
+export default function Doughnut({ filter: externalFilter }) {
 
   const { expense, mastercategory } = useFirestore();
   const expenses = expense.data;
@@ -25,6 +25,8 @@ export default function Doughnut() {
     doughnutFilter,
     setDoughnutFilter,
   ] = useState("30days");
+  const activeFilter = externalFilter ?? doughnutFilter;
+  const hasExternalFilter = externalFilter !== undefined;
 
   // GENERIC FILTER FUNCTION
   const filterExpenses = (
@@ -84,10 +86,10 @@ export default function Doughnut() {
 
       return filterExpenses(
         expenses,
-        doughnutFilter
+        activeFilter
       );
 
-    }, [expenses, doughnutFilter]);
+    }, [expenses, activeFilter]);
 
   // DOUGHNUT CHART DATA
   const doughnutData = useMemo(() => {
@@ -204,11 +206,13 @@ export default function Doughnut() {
 
         {loading ? (
           <div className="space-y-4">
-            <div className="flex gap-2">
-              <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
-              <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
-              <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
-            </div>
+            {!hasExternalFilter && (
+              <div className="flex gap-2">
+                <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
+                <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
+                <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
+              </div>
+            )}
             <div className="h-[260px] sm:h-[350px] animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
           </div>
         ) : (
@@ -309,29 +313,31 @@ export default function Doughnut() {
 
           {/* LEGEND */}
           <div className="w-full overflow-hidden rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A]">
-            <div className="flex items-center justify-center border-b border-[#E4E6E1] dark:border-[#263530]">
-              <div className="flex w-full bg-slate-100 dark:bg-[#1B2622] p-1">
-                {[
-                  { value: "thisMonth", label: "Bulan Ini" },
-                  { value: "7days", label: "7 Hari" },
-                  { value: "30days", label: "30 Hari" },
-                  { value: "all", label: "Semua" },
-                ].map((opt) => (
-                  <button
-                    type="button"
-                    key={opt.value}
-                    onClick={() => setDoughnutFilter(opt.value)}
-                    className={`flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-xs sm:text-sm font-medium transition ${
-                      doughnutFilter === opt.value
-                        ? "bg-green-700 text-white shadow-sm"
-                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+            {!hasExternalFilter && (
+              <div className="flex items-center justify-center border-b border-[#E4E6E1] dark:border-[#263530]">
+                <div className="flex w-full bg-slate-100 dark:bg-[#1B2622] p-1">
+                  {[
+                    { value: "thisMonth", label: "Bulan Ini" },
+                    { value: "7days", label: "7 Hari" },
+                    { value: "30days", label: "30 Hari" },
+                    { value: "all", label: "Semua" },
+                  ].map((opt) => (
+                    <button
+                      type="button"
+                      key={opt.value}
+                      onClick={() => setDoughnutFilter(opt.value)}
+                      className={`flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-xs sm:text-sm font-medium transition ${
+                        activeFilter === opt.value
+                          ? "bg-green-700 text-white shadow-sm"
+                          : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             {doughnutData.length === 0 ? (
               <div className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">

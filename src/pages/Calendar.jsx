@@ -61,7 +61,7 @@ export default function Calendar() {
         title: item.title,
         amount: Number(item.amount) || 0,
         Date: item.Date,
-        category: "Pemasukan",
+        category: "",
         type: "income",
         dateKey: dateKey(item.Date),
       }));
@@ -283,7 +283,7 @@ export default function Calendar() {
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  *Nominal ringkas (cth: 38rb = Rp 38.000, 9,4 jt = Rp 9.400.000)
+                  *Angka ringkas dalam rb / jt
                 </span>
               </div>
             </div>
@@ -302,7 +302,7 @@ export default function Calendar() {
                     onClick={jumpToToday}
                     className="shrink-0 rounded-xl border border-green-300 bg-white px-3 py-1.5 text-xs font-semibold text-green-700 transition hover:bg-green-50 active:scale-95 dark:border-green-700/60 dark:bg-[#1B2622] dark:text-green-400 dark:hover:bg-green-950/40 cursor-pointer"
                   >
-                    Hari Ini
+                    Ke Hari Ini
                   </button>
                 )}
               </div>
@@ -356,9 +356,6 @@ export default function Calendar() {
                         <th className="py-2.5 pr-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400">
                           Transaksi
                         </th>
-                        <th className="py-2.5 px-2 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                          Tipe
-                        </th>
                         <th className="py-2.5 pl-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
                           Nominal
                         </th>
@@ -374,12 +371,11 @@ export default function Calendar() {
                             <p className="text-sm font-medium leading-snug text-slate-800 dark:text-slate-200">
                               {record.title}
                             </p>
-                            <span className="mt-1 inline-block rounded bg-[#F7F6F2] dark:bg-[#1B2622] border border-[#E4E6E1] dark:border-[#263530] px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                              {record.category}
-                            </span>
-                          </td>
-                          <td className="py-3 px-2 align-top text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                            {record.type === "expense" ? "Pengeluaran" : "Pemasukan"}
+                            {record.category && (
+                              <span className="mt-1 inline-block rounded bg-[#F7F6F2] dark:bg-[#1B2622] border border-[#E4E6E1] dark:border-[#263530] px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                                {record.category}
+                              </span>
+                            )}
                           </td>
                           <td
                             className={`py-3 pl-3 align-top text-right font-mono text-sm font-bold tabular-nums whitespace-nowrap ${
@@ -424,14 +420,13 @@ export default function Calendar() {
                           {formatCurrency(record.amount)}
                         </p>
                       </div>
-                      <div className="mt-2 flex gap-1.5 text-xs">
-                        <span className="rounded-md bg-white dark:bg-[#141D1A] border border-[#E4E6E1] dark:border-[#263530] px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                          {record.category}
-                        </span>
-                        <span className="rounded-md bg-white dark:bg-[#141D1A] border border-[#E4E6E1] dark:border-[#263530] px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                          {record.type === "expense" ? "Pengeluaran" : "Pemasukan"}
-                        </span>
-                      </div>
+                      {record.category && (
+                        <div className="mt-2 flex gap-1.5 text-xs">
+                          <span className="rounded-md bg-white dark:bg-[#141D1A] border border-[#E4E6E1] dark:border-[#263530] px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                            {record.category}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

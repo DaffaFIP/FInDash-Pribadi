@@ -104,15 +104,7 @@ export default function CategoryBudgetHint({
     previousDate,
   ]);
 
-  if (!hintState) return null;
-
-  if (hintState.unlimited) {
-    return (
-      <p className="mt-2 rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2]/70 dark:bg-[#0C1210]/60 px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
-        Kategori ini belum memiliki limit bulanan.
-      </p>
-    );
-  }
+  if (!hintState || hintState.unlimited) return null;
 
   const { limitItem, impact, hasInputAmount, monthLabel } = hintState;
   const activeStatus = hasInputAmount ? impact.statusAfter : limitItem.status;

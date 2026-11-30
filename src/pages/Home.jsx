@@ -1,15 +1,25 @@
 import { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
 import Header from "./Header";
 import ExpenseList from "./ExpenseList";
 import IncomeList from "./IncomeList";
+import EditModal from "./EditModal";
+import DeleteModal from "./DeleteModal";
+import SuccessModal from "./SuccessModal";
 import CategoryBudgetBoard from "../components/CategoryBudgetBoard";
 import { useFirestore } from "../context/FirestoreContext";
-import { parseLocalDate, todayWIB } from "../utils/time";
-import { ArrowDownLeft, ArrowUpRight, ArrowRight } from "lucide-react";
+import { parseLocalDate, toLocalDateInputValue, todayWIB } from "../utils/time";
+import { ArrowDownLeft, ArrowUpRight, SquarePen, Trash2 } from "lucide-react";
 
 export default function Home({ user }) {
-  const { expense, income, mastercategory } = useFirestore();
+  const {
+    expense,
+    income,
+    mastercategory,
+    updateExpense,
+    deleteExpense,
+    updateIncome,
+    deleteIncome,
+  } = useFirestore();
   const loading = expense.loading || income.loading;
   const categories = mastercategory?.data || [];
 
@@ -21,6 +31,70 @@ export default function Home({ user }) {
   const [desktopTab, setDesktopTab] = useState("all"); // 'all' | 'expense' | 'income'
   const [periodMode, setPeriodMode] = useState("selectedMonth"); // 'selectedMonth' | 'all'
   const [boardCategory, setBoardCategory] = useState("");
+
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editType, setEditType] = useState("expense");
+  const [editData, setEditData] = useState({
+    id: "",
+    title: "",
+    category: "",
+    amount: "",
+    Date: "",
+  });
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [isSuccessOpen, setIsSuccessOpen] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
+
+  const openEditModal = (item) => {
+    setEditType(item._type);
+    setEditData({
+      ...item,
+      Date: toLocalDateInputValue(item.Date),
+    });
+    setIsEditOpen(true);
+  };
+
+  const handleUpdate = async () => {
+    try {
+      if (editType === "expense") {
+        await updateExpense(editData.id, {
+          title: editData.title,
+          category: editData.category,
+          amount: Number(editData.amount),
+          Date: parseLocalDate(editData.Date) || new Date(),
+        });
+      } else {
+        await updateIncome(editData.id, {
+          title: editData.title,
+          amount: Number(editData.amount),
+          Date: parseLocalDate(editData.Date) || new Date(),
+        });
+      }
+      setIsEditOpen(false);
+      setSuccessMessage("Data berhasil diperbarui");
+      setIsSuccessOpen(true);
+    } catch (err) {
+      console.log(err);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      if (deleteTarget.type === "expense") {
+        await deleteExpense(deleteTarget.id);
+      } else {
+        await deleteIncome(deleteTarget.id);
+      }
+      setIsDeleteOpen(false);
+      setDeleteTarget(null);
+      setSuccessMessage("Data berhasil dihapus");
+      setIsSuccessOpen(true);
+    } catch (err) {
+      console.log(err);
+    }
+  };
 
   const handleSelectBoardCategory = (catName) => {
     setBoardCategory((prev) => (prev === catName ? "" : catName));
@@ -96,6 +170,7 @@ export default function Home({ user }) {
           month={activeMonth}
           activeCategory={boardCategory}
           onSelectCategory={handleSelectBoardCategory}
+          hideWhenEmpty
         />
 
         {/* MOBILE VIEW (< md) */}
@@ -110,7 +185,7 @@ export default function Home({ user }) {
                 setActiveFilter(e.target.value);
               }}
               aria-label="Pilih Kategori Transaksi"
-              className="h-11 min-w-0 flex-1 rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] px-3.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/20 transition"
+              className="h-10 min-w-0 flex-1 rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] px-3 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/20 transition"
             >
               <option value="all">Semua Transaksi</option>
               <option value="expense">Semua Pengeluaran</option>
@@ -126,22 +201,22 @@ export default function Home({ user }) {
               )}
             </select>
 
-            <div className="flex shrink-0 rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-1">
+            <div className="flex h-10 shrink-0 items-center gap-0.5 rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-1">
               <button
                 type="button"
                 onClick={() => setPeriodMode("selectedMonth")}
-                className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+                className={`flex h-full items-center rounded-lg px-2.5 text-xs font-semibold transition whitespace-nowrap ${
                   periodMode === "selectedMonth"
                     ? "bg-[#E8F3EC] text-green-800 dark:bg-green-950/70 dark:text-green-300"
                     : "text-slate-600 dark:text-slate-400"
                 }`}
               >
-                Bulan
+                Bulan Ini
               </button>
               <button
                 type="button"
                 onClick={() => setPeriodMode("all")}
-                className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+                className={`flex h-full items-center rounded-lg px-2.5 text-xs font-semibold transition whitespace-nowrap ${
                   periodMode === "all"
                     ? "bg-[#E8F3EC] text-green-800 dark:bg-green-950/70 dark:text-green-300"
                     : "text-slate-600 dark:text-slate-400"
@@ -185,60 +260,86 @@ export default function Home({ user }) {
                   return (
                     <div
                       key={`${item._type}-${item.id}`}
-                      className={`flex items-center justify-between px-4 py-3.5 transition hover:bg-[#F7F6F2]/70 dark:hover:bg-[#1B2622]/60 ${
+                      className={`px-4 py-3.5 transition hover:bg-[#F7F6F2]/70 dark:hover:bg-[#1B2622]/60 ${
                         item._pending ? "opacity-60" : ""
                       }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0 pr-3">
-                        <span
-                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                            isIncome
-                              ? "bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-400"
-                              : "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400"
-                          }`}
-                        >
-                          {isIncome ? (
-                            <ArrowDownLeft size={18} />
-                          ) : (
-                            <ArrowUpRight size={18} />
-                          )}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
-                            {item.title || "Tanpa Judul"}
-                          </p>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                            <span>{formatDate(item.Date)}</span>
-                            {item.category && (
-                              <>
-                                <span>•</span>
-                                <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate max-w-[110px]">
-                                  {item.category}
-                                </span>
-                              </>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                              isIncome
+                                ? "bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-400"
+                                : "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400"
+                            }`}
+                          >
+                            {isIncome ? (
+                              <ArrowDownLeft size={18} />
+                            ) : (
+                              <ArrowUpRight size={18} />
                             )}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                              {item.title || "Tanpa Judul"}
+                            </p>
+                            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                              <span>{formatDate(item.Date)}</span>
+                              {item.category && (
+                                <>
+                                  <span>•</span>
+                                  <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate max-w-[110px]">
+                                    {item.category}
+                                  </span>
+                                </>
+                              )}
+                            </div>
                           </div>
+                        </div>
+
+                        <div className="shrink-0 text-right">
+                          <p
+                            className={`font-mono text-sm sm:text-base font-bold tabular-nums ${
+                              isIncome
+                                ? "text-teal-600 dark:text-teal-400"
+                                : "text-rose-600 dark:text-rose-400"
+                            }`}
+                          >
+                            {isIncome
+                              ? `+Rp ${currency(item.amount)}`
+                              : `-Rp ${currency(item.amount)}`}
+                          </p>
+                          {item._pending && (
+                            <span className="text-[10px] text-amber-500 font-medium">
+                              menunggu sinkronisasi
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      <div className="shrink-0 text-right">
-                        <p
-                          className={`font-mono text-sm sm:text-base font-bold tabular-nums ${
-                            isIncome
-                              ? "text-teal-600 dark:text-teal-400"
-                              : "text-rose-600 dark:text-rose-400"
-                          }`}
-                        >
-                          {isIncome
-                            ? `+Rp ${currency(item.amount)}`
-                            : `-Rp ${currency(item.amount)}`}
-                        </p>
-                        {item._pending && (
-                          <span className="text-[10px] text-amber-500 font-medium">
-                            menunggu sinkronisasi
-                          </span>
-                        )}
-                      </div>
+                      {user && (
+                        <div className="mt-2 flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            aria-label="Edit"
+                            onClick={() => openEditModal(item)}
+                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] text-green-700 dark:text-green-400 transition hover:bg-green-700 hover:text-white active:scale-95"
+                          >
+                            <SquarePen size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Hapus"
+                            onClick={() => {
+                              setDeleteTarget({ id: item.id, type: item._type });
+                              setIsDeleteOpen(true);
+                            }}
+                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 transition hover:bg-rose-600 hover:text-white active:scale-95"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -250,7 +351,7 @@ export default function Home({ user }) {
           <div className="pt-1">
             <details className="group rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-4">
               <summary className="flex cursor-pointer items-center justify-between text-xs font-semibold text-green-700 dark:text-green-400 list-none">
-                <span>Kelola & Cari Detail Transaksi (Tabel Lengkap)</span>
+                <span>Cari & Filter Detail Transaksi</span>
                 <span className="transition-transform group-open:rotate-180">▼</span>
               </summary>
               <div className="mt-4 space-y-6 pt-3 border-t border-[#E4E6E1] dark:border-[#263530]">
@@ -307,7 +408,7 @@ export default function Home({ user }) {
                 })}
               </div>
 
-              {/* Period Toggle: Bulan Terpilih | Semua Waktu */}
+              {/* Period Toggle: Bulan Ini | Semua */}
               <div className="inline-flex items-center gap-1 rounded-full border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-1">
                 <button
                   type="button"
@@ -318,7 +419,7 @@ export default function Home({ user }) {
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                   }`}
                 >
-                  Bulan Terpilih
+                  Bulan Ini
                 </button>
                 <button
                   type="button"
@@ -329,18 +430,10 @@ export default function Home({ user }) {
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                   }`}
                 >
-                  Semua Waktu
+                  Semua
                 </button>
               </div>
             </div>
-
-            <Link
-              to="/analytics"
-              className="flex items-center gap-1.5 text-sm font-semibold text-green-700 dark:text-green-400 hover:underline"
-            >
-              <span>Buka Grafik & Analisis</span>
-              <ArrowRight size={16} />
-            </Link>
           </div>
 
           {/* Desktop Content by Tab */}
@@ -378,6 +471,27 @@ export default function Home({ user }) {
           )}
         </div>
       </div>
+
+      <EditModal
+        type={editType}
+        isOpen={isEditOpen}
+        editData={editData}
+        setEditData={setEditData}
+        setIsEditOpen={setIsEditOpen}
+        handleUpdate={handleUpdate}
+      />
+
+      <DeleteModal
+        isOpen={isDeleteOpen}
+        setIsDeleteOpen={setIsDeleteOpen}
+        confirmDelete={confirmDelete}
+      />
+
+      <SuccessModal
+        isOpen={isSuccessOpen}
+        onClose={() => setIsSuccessOpen(false)}
+        message={successMessage}
+      />
     </div>
   );
 }

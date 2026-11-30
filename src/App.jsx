@@ -29,28 +29,11 @@ const DESKTOP_NAV_ITEMS = [
   { to: "/home", label: "Ringkasan", matchPaths: ["/", "/home"] },
   { to: "/calendar", label: "Kalender", matchPaths: ["/calendar"] },
   { to: "/analytics", label: "Analisis", matchPaths: ["/analytics"] },
-  { to: "/adddata", label: "Tambah Data", matchPaths: ["/adddata"] },
   { to: "/ai", label: "Asisten AI", matchPaths: ["/ai"] },
 ];
 
-function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(
-    () => window.matchMedia("(max-width: 767px)").matches
-  );
-
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 767px)");
-    const onChange = (e) => setIsMobile(e.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-
-  return isMobile;
-}
-
 function IndexRedirect() {
-  const isMobile = useIsMobile();
-  return <Navigate to={isMobile ? "/home" : "/adddata"} replace />;
+  return <Navigate to="/home" replace />;
 }
 
 function StatusBanner() {
@@ -96,27 +79,29 @@ function DesktopTopBar({ user, onOpenQuickAdd }) {
         </Link>
 
         {/* Tengah: Pill Navigation */}
-        <nav
-          aria-label="Navigasi utama"
-          className="flex items-center gap-1 rounded-full border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-1"
-        >
-          {DESKTOP_NAV_ITEMS.map((item) => {
-            const isActive = item.matchPaths.includes(location.pathname);
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={
-                  isActive
-                    ? "rounded-full bg-[#E8F3EC] dark:bg-green-950/70 px-3.5 py-1.5 text-xs lg:text-sm font-semibold text-green-800 dark:text-green-300 whitespace-nowrap transition"
-                    : "rounded-full px-3.5 py-1.5 text-xs lg:text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 whitespace-nowrap transition"
-                }
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+        {user && (
+          <nav
+            aria-label="Navigasi utama"
+            className="flex items-center gap-1 rounded-full border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-1"
+          >
+            {DESKTOP_NAV_ITEMS.map((item) => {
+              const isActive = item.matchPaths.includes(location.pathname);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={
+                    isActive
+                      ? "rounded-full bg-[#E8F3EC] dark:bg-green-950/70 px-3.5 py-1.5 text-xs lg:text-sm font-semibold text-green-800 dark:text-green-300 whitespace-nowrap transition"
+                      : "rounded-full px-3.5 py-1.5 text-xs lg:text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 whitespace-nowrap transition"
+                  }
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
 
         {/* Kanan: Quick Add, Theme Toggle, & Profil */}
         <div className="flex items-center gap-2 shrink-0">
@@ -141,13 +126,16 @@ function DesktopTopBar({ user, onOpenQuickAdd }) {
             {isDark ? <Sun size={18} /> : <Moon size={18} />}
           </button>
 
-          <Link
-            to="/login"
-            className="max-w-[150px] truncate rounded-full border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:border-green-600 transition"
-            title={user ? user.email : "Masuk"}
-          >
-            {user ? user.email : "Masuk"}
-          </Link>
+          {user && (
+            <Link
+              to="/settings"
+              aria-label="Pengaturan Akun"
+              title="Pengaturan Akun"
+              className="max-w-[150px] truncate rounded-full border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:border-green-600 transition"
+            >
+              {user.email}
+            </Link>
+          )}
         </div>
       </div>
     </header>
@@ -165,7 +153,8 @@ function MobileHeader({ user }) {
     "/calendar": "Kalender",
     "/analytics": "Analisis",
     "/ai": "Asisten AI",
-    "/login": "Admin & Akun",
+    "/settings": "Pengaturan",
+    "/login": "Masuk",
   };
 
   const title = titleMap[location.pathname] || "FinDash";
@@ -200,25 +189,6 @@ function MobileHeader({ user }) {
             title="Tanya Asisten AI"
           >
             <Sparkles size={19} />
-          </Link>
-        )}
-
-        {user ? (
-          <Link
-            to="/login"
-            aria-label="Profil Akun"
-            className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-slate-200/60 dark:hover:bg-[#1B2622] transition active:scale-95"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-green-700 text-xs font-bold text-white shadow-xs">
-              {user.email?.charAt(0).toUpperCase()}
-            </span>
-          </Link>
-        ) : (
-          <Link
-            to="/login"
-            className="rounded-lg bg-green-700 hover:bg-green-800 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition"
-          >
-            Masuk
           </Link>
         )}
       </div>
@@ -333,6 +303,15 @@ export default function App() {
                 <Route path="/login" element={<Login />} />
 
                 <Route
+                  path="/settings"
+                  element={
+                    <ProtectedRoute user={user}>
+                      <Login />
+                    </ProtectedRoute>
+                  }
+                />
+
+                <Route
                   path="/ai"
                   element={
                     <ProtectedRoute user={user}>
@@ -353,7 +332,7 @@ export default function App() {
             </a>
           </footer>
 
-          <MobileBottomNav onOpenQuickAdd={() => setQuickAddOpen(true)} />
+          <MobileBottomNav user={user} onOpenQuickAdd={() => setQuickAddOpen(true)} />
           <QuickAddSheet
             isOpen={quickAddOpen}
             onClose={() => setQuickAddOpen(false)}

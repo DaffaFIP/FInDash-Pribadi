@@ -23,6 +23,7 @@ export default function CategoryBudgetBoard({
   month,
   activeCategory = "",
   onSelectCategory,
+  hideWhenEmpty = false,
 }) {
   const { mastercategory, expense } = useFirestore();
   const loading = mastercategory?.loading || expense?.loading;
@@ -30,13 +31,6 @@ export default function CategoryBudgetBoard({
   const fallbackToday = todayWIB();
   const targetYear = year ?? fallbackToday.getFullYear();
   const targetMonth = month ?? fallbackToday.getMonth();
-
-  const monthLabel = useMemo(() => {
-    return new Date(targetYear, targetMonth, 1).toLocaleDateString("id-ID", {
-      month: "long",
-      year: "numeric",
-    });
-  }, [targetYear, targetMonth]);
 
   const limitedCategories = useMemo(() => {
     const all = calculateCategoryLimits(
@@ -55,18 +49,22 @@ export default function CategoryBudgetBoard({
 
   const isInteractive = typeof onSelectCategory === "function";
 
+  if (!loading && limitedCategories.length === 0 && hideWhenEmpty) {
+    return null;
+  }
+
   return (
     <section className="rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-5 transition-colors">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 capitalize">
-            Limit Pengeluaran Kategori ({monthLabel})
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            Limit Kategori
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {isInteractive
-              ? "Klik kategori untuk memfilter daftar transaksi di bawah"
-              : "Perbandingan pemakaian terhadap limit bulanan masing-masing kategori"}
-          </p>
+          {isInteractive && limitedCategories.length > 0 && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Klik kategori untuk memfilter transaksi
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-3">
@@ -80,7 +78,7 @@ export default function CategoryBudgetBoard({
             </button>
           )}
           <Link
-            to="/login"
+            to="/settings"
             className="text-xs font-semibold text-green-700 dark:text-green-400 hover:underline"
           >
             Atur Limit
@@ -95,17 +93,14 @@ export default function CategoryBudgetBoard({
           <div className="h-24 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800/70" />
         </div>
       ) : limitedCategories.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2]/60 dark:bg-[#0C1210]/50 px-4 py-6 text-center">
-          <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
-            Belum ada kategori yang memiliki limit pengeluaran bulanan.
-          </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Tetapkan batas pengeluaran bulanan per pos kategori untuk memantau sisa anggaran secara otomatis.{" "}
+        <div className="rounded-xl border border-dashed border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2]/60 dark:bg-[#0C1210]/50 px-4 py-4 text-center">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Belum ada limit kategori.{" "}
             <Link
-              to="/login"
+              to="/settings"
               className="font-semibold text-green-700 dark:text-green-400 hover:underline"
             >
-              Atur limit di Admin
+              Atur Limit
             </Link>
           </p>
         </div>

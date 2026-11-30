@@ -1,14 +1,16 @@
 import { Link, useLocation } from "react-router-dom";
 import { Home, Plus, CalendarDays, BarChart3, User } from "lucide-react";
 
-export default function MobileBottomNav({ onOpenQuickAdd }) {
+export default function MobileBottomNav({ user, onOpenQuickAdd }) {
   const location = useLocation();
+
+  if (!user) return null;
 
   const isHomeActive =
     location.pathname === "/home" || location.pathname === "/";
   const isAnalyticsActive = location.pathname === "/analytics";
   const isCalendarActive = location.pathname === "/calendar";
-  const isProfileActive = location.pathname === "/login";
+  const isProfileActive = location.pathname === "/settings";
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 md:hidden">
@@ -67,7 +69,7 @@ export default function MobileBottomNav({ onOpenQuickAdd }) {
 
           {/* 5. Profil */}
           <Link
-            to="/login"
+            to="/settings"
             className={`flex flex-col items-center justify-center gap-1 flex-1 h-full min-w-[48px] py-1 transition-colors active:scale-95 ${
               isProfileActive
                 ? "text-green-700 dark:text-green-400 font-semibold"

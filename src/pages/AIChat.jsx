@@ -23,15 +23,12 @@ export default function AIChat({ user }) {
   const [streamMode, setStreamMode] = useState(null); // null | "thinking" | "dots"
   const [liveReasoning, setLiveReasoning] = useState("");
   const [liveContent, setLiveContent] = useState("");
-  const [streamProvider, setStreamProvider] = useState(null);
 
   const initialized = useRef(false);
   const chatEndRef = useRef(null);
   const systemPromptRef = useRef(null);
   const chatContainerRef = useRef(null);
   const shouldAutoScroll = useRef(true);
-  const streamProviderRef = useRef(null);
-  const streamModelRef = useRef(null);
 
   const scrollToBottom = () => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -215,12 +212,9 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
     setStreamMode(null);
     setLiveReasoning("");
     setLiveContent("");
-    setStreamProvider(null);
 
     setMessages((prev) => [...prev, { role: "user", content: userQuestion }]);
     setLoading(true);
-    streamProviderRef.current = null;
-    streamModelRef.current = null;
 
     let finalAnswer = "";
     let localReasoning = "";
@@ -273,11 +267,7 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
         try {
           const data = JSON.parse(payload);
 
-          if (data.type === "provider") {
-            streamProviderRef.current = data.name;
-            streamModelRef.current = data.model;
-            setStreamProvider(data.name);
-          } else if (data.type === "provider-fallback") {
+          if (data.type === "provider-fallback") {
             setMessages((prev) => [
               ...prev,
               {
@@ -339,8 +329,6 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
           role: "assistant",
           content: isReasoningOnly ? "" : finalAnswer,
           reasoning: localReasoning || null,
-          provider: streamProviderRef.current,
-          model: streamModelRef.current,
         },
       ]);
     } catch (err) {
@@ -413,30 +401,30 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
               Asisten AI Keuangan
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Tanyakan tentang riwayat transaksi, arus kas, dan sisa limit
-              kategori Anda.
+              Tanyakan riwayat transaksi, arus kas, dan sisa limit kategori.
             </p>
           </div>
         </div>
 
         <div
           ref={chatContainerRef}
-          className="flex-1 space-y-4 overflow-y-auto rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-3 md:p-5"
+          className={`min-h-0 flex-1 rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-3 md:p-5 ${
+            messages.length === 0
+              ? "flex flex-col overflow-y-hidden"
+              : "space-y-4 overflow-y-auto"
+          }`}
         >
           {messages.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-4 px-2">
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-2">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#CFE3D6] dark:border-green-800/60 bg-[#E8F3EC] dark:bg-green-950/60 text-green-700 dark:text-green-400">
                 <MessageSquare className="h-7 w-7" />
               </div>
-              <p className="text-center text-sm text-slate-500 dark:text-slate-400">
-                Tanyakan sesuatu tentang keuangan dan limit kategorimu
-              </p>
               <div className="flex max-w-xl flex-wrap justify-center gap-2">
                 {[
-                  "Total pengeluaranku bulan ini?",
-                  "Berapa rata-rata pemasukan per bulan?",
-                  "Kategori pengeluaran terbesarku?",
-                  "Kategori mana yang hampir habis limitnya bulan ini?",
+                  "Total pengeluaran bulan ini?",
+                  "Rata-rata pemasukan per bulan?",
+                  "Kategori pengeluaran terbesar?",
+                  "Kategori yang hampir habis limit?",
                 ].map((s) => (
                   <button
                     key={s}
@@ -490,11 +478,6 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
                         <Markdown remarkPlugins={[remarkGfm]}>
                           {msg.content}
                         </Markdown>
-                        {msg.provider && (
-                          <div className="mt-1.5 text-right text-[10px] text-slate-400 dark:text-slate-500">
-                            Dijawab oleh {msg.model || msg.provider}
-                          </div>
-                        )}
                       </>
                     )}
                   </div>
@@ -519,11 +502,6 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
                     className="h-2 w-2 animate-bounce rounded-full bg-green-600 dark:bg-green-400"
                     style={{ animationDelay: "300ms" }}
                   ></span>
-                  {streamProvider && (
-                    <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">
-                      {streamProvider}
-                    </span>
-                  )}
                 </div>
               </div>
             </div>
@@ -563,7 +541,7 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
             </div>
           )}
 
-          <div ref={chatEndRef} />
+          {messages.length > 0 && <div ref={chatEndRef} />}
         </div>
 
         <div className="mt-3 flex items-center gap-2 md:gap-3">
@@ -572,7 +550,7 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && askAI()}
-            placeholder="Tulis pertanyaan tentang keuanganmu..."
+            placeholder="Tulis pertanyaan keuangan..."
             className="flex-1 rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-3 text-sm text-slate-900 dark:text-slate-100 outline-none transition focus:border-green-700 focus:ring-2 focus:ring-green-600/30 md:p-3.5 md:text-base"
             disabled={loading || (!isLocal && !memoryReady)}
           />

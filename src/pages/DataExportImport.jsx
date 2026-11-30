@@ -365,7 +365,7 @@ export default function DataExportImport({ user, onSuccess, onError }) {
 
       <div className="flex items-center justify-between gap-2 pt-0.5">
         <span className="text-xs text-slate-500 dark:text-slate-400">
-          Format 3 sheet: Expense, Category, Income
+          Format .xlsx: Expense, Category, Income
         </span>
         <button
           type="button"
@@ -373,7 +373,7 @@ export default function DataExportImport({ user, onSuccess, onError }) {
           className="inline-flex items-center gap-1.5 text-xs font-medium text-green-700 dark:text-green-400 hover:underline"
         >
           <FileSpreadsheet size={14} />
-          Unduh Template Excel
+          Unduh Template
         </button>
       </div>
     </div>

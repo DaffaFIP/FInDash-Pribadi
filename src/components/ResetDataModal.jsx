@@ -184,7 +184,7 @@ export default function ResetDataModal({
               ) : (
                 <>
                   <Trash2 size={16} />
-                  Saya mengerti konsekuensinya, hapus seluruh data
+                  Hapus Seluruh Data
                 </>
               )}
             </button>

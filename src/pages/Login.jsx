@@ -1,13 +1,13 @@
 import { useState, useEffect } from "react";
+import { Navigate, useLocation } from "react-router-dom";
 import {
   signInWithEmailAndPassword,
   onAuthStateChanged,
   signOut,
 } from "firebase/auth";
-import { KeyRound, LogOut, Moon, Sun, Trash2 } from "lucide-react";
+import { KeyRound, LogOut, Trash2 } from "lucide-react";
 
 import { auth } from "../firebase";
-import { useTheme } from "../context/ThemeContext";
 import { useFirestore } from "../context/FirestoreContext";
 import ChangePassModal from "./ChangePassModal";
 import SuccessModal from "./SuccessModal";
@@ -28,7 +28,7 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
 
-  const { theme, setTheme } = useTheme();
+  const location = useLocation();
   const firestore = useFirestore();
   const expenseCount = firestore?.expense?.data?.length ?? 0;
   const incomeCount = firestore?.income?.data?.length ?? 0;
@@ -91,6 +91,10 @@ export default function Login() {
     );
     setShowSuccess(true);
   };
+
+  if (user && location.pathname === "/login") {
+    return <Navigate to="/home" replace />;
+  }
 
   if (!user) {
     return (
@@ -225,14 +229,9 @@ export default function Login() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-          Admin &amp; Pengaturan
-        </h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Kelola akun, tema tampilan, pencadangan Excel, dan master kategori.
-        </p>
-      </div>
+      <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+        Pengaturan
+      </h1>
 
       {errorMsg && (
         <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 px-4 py-3 text-sm font-medium text-rose-700 dark:text-rose-300">
@@ -241,11 +240,11 @@ export default function Login() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Kiri: Akun & Tampilan */}
+        {/* Kiri: Akun */}
         <section className="rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-6 flex flex-col justify-between gap-6">
           <div className="space-y-5">
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-              Akun &amp; Tampilan
+              Akun
             </h2>
 
             <div className="flex items-center gap-3.5 rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2]/70 dark:bg-[#0C1210]/60 p-3.5">
@@ -253,54 +252,9 @@ export default function Login() {
                 {user.email?.charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0">
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Masuk sebagai
-                </p>
                 <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
                   {user.email}
                 </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4E6E1] dark:border-[#263530] px-4 py-3">
-              <div>
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                  Tema Aplikasi
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Pilih tampilan terang atau gelap
-                </p>
-              </div>
-
-              <div
-                role="group"
-                aria-label="Pilih tema aplikasi"
-                className="inline-flex rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2] dark:bg-[#0C1210] p-1"
-              >
-                <button
-                  type="button"
-                  onClick={() => setTheme("light")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    theme === "light"
-                      ? "bg-white dark:bg-[#1B2622] text-green-800 shadow-xs"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                  }`}
-                >
-                  <Sun size={14} />
-                  Terang
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTheme("dark")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    theme === "dark"
-                      ? "bg-[#1B2622] text-green-300 shadow-xs"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                  }`}
-                >
-                  <Moon size={14} />
-                  Gelap
-                </button>
               </div>
             </div>
           </div>
@@ -319,7 +273,7 @@ export default function Login() {
               type="button"
               onClick={handleLogout}
               disabled={isLoading}
-              className="ml-auto inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed"
+              className="ml-auto inline-flex items-center gap-2 rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:border-rose-300 hover:text-rose-600 dark:hover:border-rose-800 dark:hover:text-rose-400 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isLoading ? (
                 <>
@@ -338,14 +292,9 @@ export default function Login() {
 
         {/* Kanan: Manajemen Data & Zona Berbahaya */}
         <section className="rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-6 space-y-5">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-              Manajemen Data
-            </h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Ekspor cadangan atau impor transaksi dan kategori dari file Excel.
-            </p>
-          </div>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+            Manajemen Data
+          </h2>
 
           <DataExportImport
             user={user}

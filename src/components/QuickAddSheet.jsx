@@ -186,23 +186,36 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
               htmlFor="quick-add-amount"
               className="block text-xs font-medium text-slate-500 dark:text-slate-400"
             >
-              Nominal ({type === "expense" ? "Keluar" : "Masuk"})
+              Nominal
             </label>
-            <div className="mt-2 flex items-center justify-center gap-1">
-              <span className="text-xl font-bold text-slate-400 dark:text-slate-500">
-                Rp
-              </span>
-              <input
-                id="quick-add-amount"
-                ref={amountInputRef}
-                type="text"
-                inputMode="numeric"
-                value={formatDisplayAmount(amount)}
-                onChange={handleAmountChange}
-                placeholder="0"
-                className="w-full max-w-[280px] bg-transparent text-center font-mono text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 placeholder-slate-300 dark:placeholder-slate-700 outline-none tabular-nums"
-                required
-              />
+            <div className="mt-2 flex justify-center">
+              <div
+                className="inline-flex max-w-full items-center justify-center gap-1.5 cursor-text"
+                onClick={() => amountInputRef.current?.focus()}
+              >
+                <span className="text-xl font-bold text-slate-400 dark:text-slate-500">
+                  Rp
+                </span>
+                <div className="relative inline-grid max-w-[240px] sm:max-w-[320px] items-center">
+                  <span
+                    aria-hidden="true"
+                    className="col-start-1 row-start-1 invisible whitespace-pre px-0.5 font-mono text-3xl font-bold tracking-tight tabular-nums"
+                  >
+                    {formatDisplayAmount(amount) || "0"}
+                  </span>
+                  <input
+                    id="quick-add-amount"
+                    ref={amountInputRef}
+                    type="text"
+                    inputMode="numeric"
+                    value={formatDisplayAmount(amount)}
+                    onChange={handleAmountChange}
+                    placeholder="0"
+                    className="col-start-1 row-start-1 w-full min-w-[1ch] bg-transparent px-0.5 text-center font-mono text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 placeholder-slate-300 dark:placeholder-slate-700 outline-none tabular-nums"
+                    required
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
@@ -212,14 +225,14 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
               htmlFor="quick-add-title-input"
               className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
             >
-              Judul / Keterangan
+              Judul
             </label>
             <input
               id="quick-add-title-input"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="cth: Makan Siang, Bensin, Gaji"
+              placeholder="cth: Makan Siang, Gaji"
               className="h-12 w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] px-3.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/20 transition"
               required
             />
@@ -232,7 +245,7 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
                 htmlFor="quick-add-category"
                 className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
               >
-                Pilih Kategori
+                Kategori
               </label>
               <select
                 id="quick-add-category"
@@ -241,7 +254,7 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
                 className="h-12 w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] px-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/20 transition"
                 required
               >
-                <option value="">-- Pilih Kategori --</option>
+                <option value="">Pilih kategori</option>
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.name}>
                     {cat.name}
@@ -283,7 +296,7 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
               className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-green-700 text-sm font-semibold text-white shadow-xs hover:bg-green-800 active:scale-[0.98] transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {submitting ? <Spinner size={18} /> : null}
-              <span>{submitting ? "Menyimpan..." : "Simpan Transaksi"}</span>
+              <span>{submitting ? "Menyimpan..." : "Simpan"}</span>
             </button>
           </div>
         </form>

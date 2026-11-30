@@ -183,9 +183,20 @@ export default function EditCategory({ isOpen, editData, setEditData, onClose, o
               </div>
               {editData.icon && (
                 <div className="mt-2 flex items-center justify-between">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Terpilih: <code className="text-green-700 dark:text-green-400">fa-{editData.icon}</code>
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-white"
+                      style={{ backgroundColor: editData.color || "#15803D" }}
+                    >
+                      <i
+                        className={`fa-solid fa-${editData.icon} text-xs`}
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      Ikon terpilih
+                    </span>
+                  </div>
                   <button
                     onClick={() => setEditData({ ...editData, icon: "" })}
                     className="text-xs text-rose-500 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300 transition"
@@ -205,7 +216,7 @@ export default function EditCategory({ isOpen, editData, setEditData, onClose, o
                   type="button"
                 >
                   <i className="fa-solid fa-wand-magic-sparkles" />
-                  Gunakan ikon kustom: <code>fa-{search}</code>
+                  <span>Gunakan ikon: {search}</span>
                 </button>
               )}
             </div>

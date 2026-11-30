@@ -8,7 +8,6 @@ import {
   Tooltip,
   ResponsiveContainer,
   CartesianGrid,
-  Legend,
   ReferenceLine,
 } from "recharts";
 
@@ -16,11 +15,13 @@ import { useFirestore } from "../context/FirestoreContext";
 import { formatCurrencyCompact } from "../utils/budget";
 import { todayWIB } from "../utils/time";
 
-export default function FinanceChart() {
+export default function FinanceChart({ filter: externalFilter }) {
   const { expense, income } = useFirestore();
-  const [filter, setFilter] = useState("30days");
+  const [internalFilter, setInternalFilter] = useState("30days");
+  const filter = externalFilter ?? internalFilter;
+  const hasExternalFilter = externalFilter !== undefined;
   const [showExpense, setShowExpense] = useState(true);
-  const [showIncome, setShowIncome] = useState(false);
+  const [showIncome, setShowIncome] = useState(true);
   const expenses = expense.data;
   const incomes = income.data;
   const loading = expense.loading || income.loading;
@@ -333,6 +334,75 @@ export default function FinanceChart() {
     return Math.round(Number(value || 0)).toLocaleString("id-ID");
   };
 
+  const seriesToggles = [
+    {
+      key: "expense",
+      label: "Pengeluaran",
+      active: showExpense,
+      onToggle: () => setShowExpense((prev) => !prev),
+      total: totalFilteredExpense,
+      avg: avgExpense,
+      activeBox:
+        "border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 hover:bg-rose-50 dark:hover:bg-rose-950/30",
+      dotClass: "bg-rose-600 dark:bg-rose-400",
+      totalClass: "text-rose-600 dark:text-rose-400",
+      avgClass: "text-rose-500/80 dark:text-rose-400/80",
+    },
+    {
+      key: "income",
+      label: "Pemasukan",
+      active: showIncome,
+      onToggle: () => setShowIncome((prev) => !prev),
+      total: totalFilteredIncome,
+      avg: avgIncome,
+      activeBox:
+        "border-teal-200 dark:border-teal-900/60 bg-teal-50/50 dark:bg-teal-950/20 hover:bg-teal-50 dark:hover:bg-teal-950/30",
+      dotClass: "bg-teal-600 dark:bg-teal-400",
+      totalClass: "text-teal-600 dark:text-teal-400",
+      avgClass: "text-teal-600/80 dark:text-teal-400/80",
+    },
+  ];
+
+  const renderSeriesToggles = (extraClass = "") => (
+    <div className={`grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:gap-3 ${extraClass}`}>
+      {seriesToggles.map((item) => (
+        <button
+          key={item.key}
+          type="button"
+          onClick={item.onToggle}
+          aria-pressed={item.active}
+          className={`rounded-xl border px-3 py-2 text-left transition ${
+            item.active
+              ? item.activeBox
+              : "border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-[#1B2622]/40 opacity-60 hover:opacity-85"
+          }`}
+        >
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                item.active ? item.dotClass : "bg-slate-400"
+              }`}
+            />
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+              {item.label}
+            </span>
+            {!item.active && (
+              <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                (disembunyikan)
+              </span>
+            )}
+          </div>
+          <p className={`mt-0.5 font-mono text-base sm:text-lg font-semibold tabular-nums ${item.totalClass}`}>
+            Rp {currency(item.total)}
+          </p>
+          <p className={`font-mono text-xs tabular-nums ${item.avgClass}`}>
+            Rata-rata: Rp {currency(item.avg)}
+          </p>
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="w-full space-y-6">
       {error && (
@@ -342,21 +412,32 @@ export default function FinanceChart() {
       )}
 
       <div className="rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-4 sm:p-6">
-        <h2 className="mb-4 text-xl font-semibold text-slate-900 dark:text-slate-100">
-          Grafik Arus Kas
-        </h2>
+        <div
+          className={`mb-4 flex flex-col gap-3 ${
+            hasExternalFilter ? "sm:flex-row sm:items-start sm:justify-between" : ""
+          }`}
+        >
+          <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
+            Grafik Arus Kas
+          </h2>
+
+          {hasExternalFilter && !loading && renderSeriesToggles()}
+        </div>
 
         {loading ? (
           <div className="space-y-4">
-            <div className="flex flex-wrap gap-2">
-              <div className="h-9 w-24 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
-              <div className="h-9 w-24 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
-              <div className="h-9 w-24 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
-            </div>
+            {!hasExternalFilter && (
+              <div className="flex flex-wrap gap-2">
+                <div className="h-9 w-24 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
+                <div className="h-9 w-24 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
+                <div className="h-9 w-24 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
+              </div>
+            )}
             <div className="h-[260px] sm:h-[350px] animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
           </div>
         ) : (
         <>
+        {!hasExternalFilter && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-row w-full sm:w-fit rounded-lg bg-slate-100 dark:bg-[#1B2622] p-1">
             {[
@@ -368,7 +449,7 @@ export default function FinanceChart() {
               <button
                 type="button"
                 key={opt.value}
-                onClick={() => setFilter(opt.value)}
+                onClick={() => setInternalFilter(opt.value)}
                 className={`flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-xs sm:text-sm font-medium transition ${
                   filter === opt.value
                     ? "bg-green-700 text-white shadow-sm"
@@ -380,39 +461,9 @@ export default function FinanceChart() {
             ))}
           </div>
 
-          <div className="flex items-center gap-6 border-l border-[#E4E6E1] dark:border-[#263530] pl-4">
-            <button
-              type="button"
-              onClick={() => setShowExpense((prev) => !prev)}
-              className={`text-left transition ${showExpense ? "opacity-100" : "opacity-40"}`}
-            >
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Pengeluaran
-              </p>
-              <p className="font-mono text-lg font-semibold tabular-nums text-rose-600 dark:text-rose-400">
-                Rp {currency(totalFilteredExpense)}
-              </p>
-              <p className="font-mono text-xs tabular-nums text-rose-500/80 dark:text-rose-400/80">
-                Rata-rata: Rp {currency(avgExpense)}
-              </p>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowIncome((prev) => !prev)}
-              className={`text-left transition ${showIncome ? "opacity-100" : "opacity-40"}`}
-            >
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Pemasukan
-              </p>
-              <p className="font-mono text-lg font-semibold tabular-nums text-teal-600 dark:text-teal-400">
-                Rp {currency(totalFilteredIncome)}
-              </p>
-              <p className="font-mono text-xs tabular-nums text-teal-600/80 dark:text-teal-400/80">
-                Rata-rata: Rp {currency(avgIncome)}
-              </p>
-            </button>
-          </div>
+          {renderSeriesToggles("sm:border-l sm:border-[#E4E6E1] sm:dark:border-[#263530] sm:pl-4")}
         </div>
+        )}
 
         <div className="w-full h-[260px] sm:h-[350px] min-h-[260px] min-w-0">
           {mounted && (
@@ -443,11 +494,6 @@ export default function FinanceChart() {
                   borderRadius: "0.75rem",
                 }}
               />
-
-              <Legend onClick={(e) => {
-                if (e.dataKey === "expense") setShowExpense((prev) => !prev);
-                if (e.dataKey === "income") setShowIncome((prev) => !prev);
-              }} />
 
               {showExpense && (
                 <ReferenceLine

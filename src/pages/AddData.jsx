@@ -121,65 +121,6 @@ export default function AddTransaction() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Judul */}
-          <div>
-            <label
-              htmlFor="add-tx-title"
-              className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
-            >
-              Judul
-            </label>
-            <input
-              id="add-tx-title"
-              type="text"
-              name="title"
-              value={form.title}
-              onChange={handleChange}
-              placeholder="cth: Makan Siang"
-              className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] p-3 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/30 transition"
-              required
-            />
-          </div>
-
-          {type === "expense" && (
-            <div>
-              <label
-                htmlFor="add-tx-category"
-                className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
-              >
-                Kategori
-              </label>
-
-              <select
-                id="add-tx-category"
-                name="category"
-                value={form.category}
-                onChange={handleChange}
-                className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] p-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/30 transition"
-                required
-              >
-                <option value="">-- Pilih Kategori --</option>
-                {catLoading ? (
-                  <option value="" disabled>
-                    Memuat...
-                  </option>
-                ) : (
-                  categories.map((cat) => (
-                    <option key={cat.id} value={cat.name}>
-                      {cat.name}
-                    </option>
-                  ))
-                )}
-              </select>
-
-              <CategoryBudgetHint
-                categoryName={form.category}
-                amount={form.amount}
-                dateValue={form.Date}
-              />
-            </div>
-          )}
-
           {/* Nominal */}
           <div>
             <label
@@ -205,6 +146,66 @@ export default function AddTransaction() {
               />
             </div>
           </div>
+
+          {/* Judul */}
+          <div>
+            <label
+              htmlFor="add-tx-title"
+              className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >
+              Judul
+            </label>
+            <input
+              id="add-tx-title"
+              type="text"
+              name="title"
+              value={form.title}
+              onChange={handleChange}
+              placeholder="cth: Makan Siang, Gaji"
+              className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] p-3 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/30 transition"
+              required
+            />
+          </div>
+
+          {/* Kategori */}
+          {type === "expense" && (
+            <div>
+              <label
+                htmlFor="add-tx-category"
+                className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
+                Kategori
+              </label>
+
+              <select
+                id="add-tx-category"
+                name="category"
+                value={form.category}
+                onChange={handleChange}
+                className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] p-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/30 transition"
+                required
+              >
+                <option value="">Pilih kategori</option>
+                {catLoading ? (
+                  <option value="" disabled>
+                    Memuat...
+                  </option>
+                ) : (
+                  categories.map((cat) => (
+                    <option key={cat.id} value={cat.name}>
+                      {cat.name}
+                    </option>
+                  ))
+                )}
+              </select>
+
+              <CategoryBudgetHint
+                categoryName={form.category}
+                amount={form.amount}
+                dateValue={form.Date}
+              />
+            </div>
+          )}
 
           {/* Tanggal */}
           <div>

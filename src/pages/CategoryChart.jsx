@@ -14,13 +14,15 @@ import { useFirestore } from "../context/FirestoreContext";
 import { formatCurrencyCompact } from "../utils/budget";
 import { todayWIB } from "../utils/time";
 
-export default function CategoryChart() {
+export default function CategoryChart({ filter: externalFilter }) {
   const { expense, mastercategory } = useFirestore();
   const expenses = expense.data;
   const masterCategories = mastercategory.data;
   const loading = expense.loading || mastercategory.loading;
   const error = expense.error;
-  const [filter, setFilter] = useState("30days");
+  const [internalFilter, setInternalFilter] = useState("30days");
+  const filter = externalFilter ?? internalFilter;
+  const hasExternalFilter = externalFilter !== undefined;
   const [hiddenCategories, setHiddenCategories] = useState({});
 
   const categoryColorMap = useMemo(() => {
@@ -276,38 +278,42 @@ export default function CategoryChart() {
 
         {loading ? (
           <div className="space-y-4">
-            <div className="flex gap-2">
-              <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
-              <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
-              <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
-            </div>
+            {!hasExternalFilter && (
+              <div className="flex gap-2">
+                <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
+                <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
+                <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
+              </div>
+            )}
             <div className="h-[260px] sm:h-[350px] animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
           </div>
         ) : (
           <>
-            <div className="mb-4 flex flex-wrap items-center gap-4">
-              <div className="flex w-full sm:w-fit rounded-lg bg-slate-100 dark:bg-[#1B2622] p-1">
-                {[
-                  { value: "thisMonth", label: "Bulan Ini" },
-                  { value: "7days", label: "7 Hari" },
-                  { value: "30days", label: "30 Hari" },
-                  { value: "all", label: "Semua" },
-                ].map((opt) => (
-                  <button
-                    type="button"
-                    key={opt.value}
-                    onClick={() => setFilter(opt.value)}
-                    className={`flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-xs sm:text-sm font-medium transition ${
-                      filter === opt.value
-                        ? "bg-green-700 text-white shadow-sm"
-                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+            {!hasExternalFilter && (
+              <div className="mb-4 flex flex-wrap items-center gap-4">
+                <div className="flex w-full sm:w-fit rounded-lg bg-slate-100 dark:bg-[#1B2622] p-1">
+                  {[
+                    { value: "thisMonth", label: "Bulan Ini" },
+                    { value: "7days", label: "7 Hari" },
+                    { value: "30days", label: "30 Hari" },
+                    { value: "all", label: "Semua" },
+                  ].map((opt) => (
+                    <button
+                      type="button"
+                      key={opt.value}
+                      onClick={() => setInternalFilter(opt.value)}
+                      className={`flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-xs sm:text-sm font-medium transition ${
+                        filter === opt.value
+                          ? "bg-green-700 text-white shadow-sm"
+                          : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             {chartData.length === 0 ? (
               <div className="flex flex-1 items-center justify-center py-20 text-sm text-slate-500 dark:text-slate-400">
@@ -361,34 +367,47 @@ export default function CategoryChart() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 pt-4">
-                  {allCategories.map((cat) => (
-                    <button
-                      type="button"
-                      key={cat}
-                      onClick={() =>
-                        setHiddenCategories((prev) => ({
-                          ...prev,
-                          [cat]: !prev[cat],
-                        }))
-                      }
-                      className={`text-center transition ${
-                        visibleCategories[cat] !== false
-                          ? "opacity-100"
-                          : "opacity-40"
-                      }`}
-                    >
-                      <p
-                        className="text-sm font-medium"
-                        style={{ color: getColor(cat) }}
-                      >
-                        {cat}
-                      </p>
-                      <p className="font-mono text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
-                        rata-rata {formatCurrencyCompact(categoryAverages[cat] || 0)}
-                      </p>
-                    </button>
-                  ))}
+                <div className="pt-4">
+                  <p className="mb-2 text-center text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    Rata-rata per periode
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {allCategories.map((cat) => {
+                      const isVisible = visibleCategories[cat] !== false;
+                      return (
+                        <button
+                          type="button"
+                          key={cat}
+                          onClick={() =>
+                            setHiddenCategories((prev) => ({
+                              ...prev,
+                              [cat]: !prev[cat],
+                            }))
+                          }
+                          aria-pressed={isVisible}
+                          className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-left transition ${
+                            isVisible
+                              ? "border-[#E4E6E1] dark:border-[#263530] bg-slate-50/70 dark:bg-[#1B2622]/70 opacity-100 hover:bg-slate-100 dark:hover:bg-[#1B2622]"
+                              : "border-dashed border-slate-300 dark:border-slate-700 opacity-45 hover:opacity-75"
+                          }`}
+                        >
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: getColor(cat) }}
+                          />
+                          <span
+                            className="text-xs font-medium"
+                            style={{ color: getColor(cat) }}
+                          >
+                            {cat}
+                          </span>
+                          <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                            {formatCurrencyCompact(categoryAverages[cat] || 0)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </>
             )}

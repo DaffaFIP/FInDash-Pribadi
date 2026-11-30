@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { X } from "lucide-react";
 import Spinner from "../components/Spinner";
 import CategoryBudgetHint from "../components/CategoryBudgetHint";
 import { useFirestore } from "../context/FirestoreContext";
@@ -30,11 +31,31 @@ function EditModalForm({
     Boolean(currentCategory) &&
     !categories.some((cat) => cat.name === currentCategory);
 
+  const formatAmount = (value) => {
+    const digits =
+      typeof value === "number"
+        ? Number.isFinite(value)
+          ? String(Math.round(value))
+          : ""
+        : String(value ?? "").replace(/\D/g, "");
+    if (!digits) return "";
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  };
+
   const handleChange = (e) => {
-    setEditData({
-      ...editData,
-      [e.target.name]: e.target.value,
-    });
+    const { name, value } = e.target;
+    if (name === "amount") {
+      const raw = value.replace(/\D/g, "");
+      setEditData({
+        ...editData,
+        amount: raw,
+      });
+    } else {
+      setEditData({
+        ...editData,
+        [name]: value,
+      });
+    }
   };
 
   const handleSave = async (e) => {
@@ -61,14 +82,50 @@ function EditModalForm({
         tabIndex={-1}
         className={`${isClosing ? "animate-popup-close" : "animate-popup"} w-full max-w-md rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-6 outline-none shadow-2xl max-h-[90vh] overflow-y-auto`}
       >
-        <h2
-          id="edit-modal-title"
-          className="mb-4 text-xl font-bold text-slate-900 dark:text-slate-100"
-        >
-          Edit Transaksi
-        </h2>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2
+            id="edit-modal-title"
+            className="text-xl font-bold text-slate-900 dark:text-slate-100"
+          >
+            Edit Transaksi
+          </h2>
+          <button
+            type="button"
+            onClick={() => setIsEditOpen(false)}
+            disabled={submitting}
+            aria-label="Tutup"
+            className="flex h-11 w-11 -mr-2 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 transition active:scale-95 disabled:opacity-50"
+          >
+            <X size={20} />
+          </button>
+        </div>
 
         <form onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label
+              htmlFor="edit-tx-amount"
+              className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+            >
+              Nominal
+            </label>
+            <div className="flex items-center rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] px-3 focus-within:border-green-700 focus-within:ring-2 focus-within:ring-green-600/30 transition">
+              <span className="mr-2 text-sm font-semibold text-slate-400 dark:text-slate-500">
+                Rp
+              </span>
+              <input
+                id="edit-tx-amount"
+                type="text"
+                inputMode="numeric"
+                name="amount"
+                value={formatAmount(editData?.amount)}
+                onChange={handleChange}
+                placeholder="0"
+                className="w-full bg-transparent py-3 font-mono text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none tabular-nums"
+                required
+              />
+            </div>
+          </div>
+
           <div>
             <label
               htmlFor="edit-tx-title"
@@ -82,8 +139,8 @@ function EditModalForm({
               name="title"
               value={editData.title || ""}
               onChange={handleChange}
-              placeholder="Judul transaksi"
-              className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] p-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/30 transition"
+              placeholder="cth: Makan Siang, Gaji"
+              className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] p-3 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/30 transition"
               required
             />
           </div>
@@ -104,7 +161,7 @@ function EditModalForm({
                 className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] p-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/30 transition"
                 required
               >
-                <option value="">-- Pilih Kategori --</option>
+                <option value="">Pilih kategori</option>
                 {hasLegacyCategory && (
                   <option value={currentCategory}>
                     {currentCategory} (Kategori lama)
@@ -127,31 +184,6 @@ function EditModalForm({
               />
             </div>
           )}
-
-          <div>
-            <label
-              htmlFor="edit-tx-amount"
-              className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
-            >
-              Nominal
-            </label>
-            <div className="flex items-center rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] px-3 focus-within:border-green-700 focus-within:ring-2 focus-within:ring-green-600/30 transition">
-              <span className="mr-2 text-sm font-semibold text-slate-400 dark:text-slate-500">
-                Rp
-              </span>
-              <input
-                id="edit-tx-amount"
-                type="number"
-                name="amount"
-                min="0"
-                value={editData.amount ?? ""}
-                onChange={handleChange}
-                placeholder="0"
-                className="w-full bg-transparent py-3 font-mono text-sm text-slate-900 dark:text-slate-100 outline-none tabular-nums"
-                required
-              />
-            </div>
-          </div>
 
           <div>
             <label

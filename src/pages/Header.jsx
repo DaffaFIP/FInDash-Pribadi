@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { useFirestore } from "../context/FirestoreContext";
 import { calculateCategoryLimits } from "../utils/budget";
 import { parseLocalDate, todayWIB } from "../utils/time";
@@ -112,14 +113,9 @@ export default function Header({ selectedDate, onChangeDate }) {
       <div className="rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-5 transition-colors">
         {/* Top Row: Title + Month Selector */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E6E1] dark:border-[#263530] pb-3.5">
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-              Ringkasan Keuangan
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Arus kas dan sisa pos anggaran bulanan
-            </p>
-          </div>
+          <h1 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            Ringkasan Bulanan
+          </h1>
 
           <div className="flex items-center gap-2">
             {!isCurrentMonth && (
@@ -183,9 +179,6 @@ export default function Header({ selectedDate, onChangeDate }) {
                   : `Rp ${currency(netBalance)}`}
               </p>
             )}
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-              Selisih masuk & keluar
-            </p>
           </div>
 
           {/* 2. Pemasukan (Teal) */}
@@ -203,9 +196,6 @@ export default function Header({ selectedDate, onChangeDate }) {
                 +Rp {currency(totalIncome)}
               </p>
             )}
-            <p className="mt-1 text-[11px] text-teal-700/70 dark:text-teal-400/70 capitalize">
-              Periode {monthLabel}
-            </p>
           </div>
 
           {/* 3. Pengeluaran (Rose) */}
@@ -223,43 +213,48 @@ export default function Header({ selectedDate, onChangeDate }) {
                 -Rp {currency(totalExpense)}
               </p>
             )}
-            <p className="mt-1 text-[11px] text-rose-700/70 dark:text-rose-400/70 capitalize">
-              Periode {monthLabel}
-            </p>
           </div>
 
-          {/* 4. Sisa Total Limit */}
+          {/* 4. Sisa Limit */}
           <div className="rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2]/70 dark:bg-[#0C1210]/60 p-4">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
               <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#E8F3EC] text-green-800 dark:bg-green-950/60 dark:text-green-300">
                 <Gauge size={14} />
               </span>
-              <span>Sisa Total Limit</span>
+              <span>Sisa Limit</span>
             </div>
             {loading ? (
               <div className="mt-2.5 h-7 w-28 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
             ) : hasAnyLimit ? (
-              <p
-                className={`mt-2 font-mono text-xl font-bold tracking-tight tabular-nums ${
-                  totalRemainingLimit < 0
-                    ? "text-rose-600 dark:text-rose-400"
-                    : "text-slate-900 dark:text-slate-100"
-                }`}
-              >
-                {totalRemainingLimit < 0
-                  ? `-Rp ${currency(Math.abs(totalRemainingLimit))}`
-                  : `Rp ${currency(totalRemainingLimit)}`}
-              </p>
+              <>
+                <p
+                  className={`mt-2 font-mono text-xl font-bold tracking-tight tabular-nums ${
+                    totalRemainingLimit < 0
+                      ? "text-rose-600 dark:text-rose-400"
+                      : "text-slate-900 dark:text-slate-100"
+                  }`}
+                >
+                  {totalRemainingLimit < 0
+                    ? `-Rp ${currency(Math.abs(totalRemainingLimit))}`
+                    : `Rp ${currency(totalRemainingLimit)}`}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  {limitedCount} kategori berbatas
+                </p>
+              </>
             ) : (
-              <p className="mt-2 text-base font-semibold text-slate-400 dark:text-slate-500">
-                Belum diatur
-              </p>
+              <>
+                <p className="mt-2 text-base font-semibold text-slate-400 dark:text-slate-500">
+                  Belum ada limit
+                </p>
+                <Link
+                  to="/settings"
+                  className="mt-1 inline-block text-xs font-semibold text-green-700 dark:text-green-400 hover:underline"
+                >
+                  Atur Limit →
+                </Link>
+              </>
             )}
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-              {hasAnyLimit
-                ? `${limitedCount} kategori berbatas`
-                : "Atur limit di Admin"}
-            </p>
           </div>
         </div>
       </div>
