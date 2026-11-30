@@ -1,23 +1,29 @@
+import CategoryBudgetBoard from "../components/CategoryBudgetBoard";
+import { todayWIB } from "../utils/time";
 import FinanceChart from "./FinanceChart";
 import CategoryChart from "./CategoryChart";
 import Doughnut from "./Doughnut";
 
 export default function Analytics() {
+  const today = todayWIB();
+
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-900 p-3 sm:p-6 transition-colors">
+    <div className="p-3 sm:p-6 transition-colors">
       <div className="mx-auto max-w-6xl space-y-6">
-
-
-
-        {/* Time-Series Trend Chart */}
+        {/* Grafik Arus Kas */}
         <FinanceChart />
 
-        {/* Category Breakdown Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Distribusi & Tren Kategori */}
+        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
           <CategoryChart />
           <Doughnut />
         </div>
 
+        {/* Realisasi vs Limit Kategori Bulan Berjalan */}
+        <CategoryBudgetBoard
+          year={today.getFullYear()}
+          month={today.getMonth()}
+        />
       </div>
     </div>
   );

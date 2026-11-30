@@ -1,20 +1,16 @@
 import { useState, useRef, useEffect } from "react";
-import { X, ChevronDown } from "lucide-react";
+import { X } from "lucide-react";
 import { useFirestore } from "../context/FirestoreContext";
 import useModalA11y from "../hooks/useModalA11y";
 import Spinner from "./Spinner";
-import { todayWIB } from "../utils/time";
+import CategoryBudgetHint from "./CategoryBudgetHint";
+import { todayWIB, toLocalDateInputValue } from "../utils/time";
 
 export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
   const { modalRef } = useModalA11y(isOpen, onClose);
   const { mastercategory, addExpense, addIncome } = useFirestore();
 
-  const getTodayString = () => {
-    const d = todayWIB();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${d.getFullYear()}-${m}-${day}`;
-  };
+  const getTodayString = () => toLocalDateInputValue(todayWIB());
 
   const [type, setType] = useState("expense");
   const [title, setTitle] = useState("");
@@ -118,7 +114,7 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="w-full max-w-lg rounded-t-3xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl max-h-[92vh] flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200"
+        className="w-full max-w-lg rounded-t-3xl sm:rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] shadow-2xl max-h-[92vh] flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200"
       >
         {/* Grab handle for touch ergonomics */}
         <div className="flex justify-center pt-3 pb-1 sm:hidden">
@@ -126,9 +122,12 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 dark:border-slate-800/80">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-[#E4E6E1] dark:border-[#263530]">
           <div className="flex items-center gap-2">
-            <h2 id="quick-add-title" className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2
+              id="quick-add-title"
+              className="text-lg font-semibold text-slate-900 dark:text-slate-100"
+            >
               Catat Transaksi
             </h2>
           </div>
@@ -152,7 +151,7 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
           )}
 
           {/* Segmented Type Switcher */}
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 dark:bg-[#0C1210] p-1">
             <button
               type="button"
               onClick={() => {
@@ -173,7 +172,7 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
               }}
               className={`h-11 rounded-lg text-sm font-semibold transition active:scale-95 ${
                 type === "income"
-                  ? "bg-emerald-600 text-white shadow-xs"
+                  ? "bg-teal-600 text-white shadow-xs"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
             >
@@ -182,12 +181,17 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
           </div>
 
           {/* Amount Display & Input (Tabular Numbers) */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-4 text-center focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 transition">
-            <label htmlFor="quick-add-amount" className="block text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          <div className="rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2] dark:bg-[#0C1210]/70 p-4 text-center focus-within:border-green-700 focus-within:ring-2 focus-within:ring-green-600/20 transition">
+            <label
+              htmlFor="quick-add-amount"
+              className="block text-xs font-medium text-slate-500 dark:text-slate-400"
+            >
               Nominal ({type === "expense" ? "Keluar" : "Masuk"})
             </label>
             <div className="mt-2 flex items-center justify-center gap-1">
-              <span className="text-xl font-bold text-slate-400 dark:text-slate-500">Rp</span>
+              <span className="text-xl font-bold text-slate-400 dark:text-slate-500">
+                Rp
+              </span>
               <input
                 id="quick-add-amount"
                 ref={amountInputRef}
@@ -204,7 +208,10 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
 
           {/* Title Input */}
           <div>
-            <label htmlFor="quick-add-title-input" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <label
+              htmlFor="quick-add-title-input"
+              className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+            >
               Judul / Keterangan
             </label>
             <input
@@ -213,7 +220,7 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="cth: Makan Siang, Bensin, Gaji"
-              className="h-12 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
+              className="h-12 w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] px-3.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/20 transition"
               required
             />
           </div>
@@ -221,34 +228,41 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
           {/* Category Dropdown (for expense) */}
           {type === "expense" && (
             <div>
-              <label htmlFor="quick-add-category" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label
+                htmlFor="quick-add-category"
+                className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
                 Pilih Kategori
               </label>
-              <div className="relative">
-                <select
-                  id="quick-add-category"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="h-12 w-full appearance-none rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 pr-10 text-sm font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
-                  required
-                >
-                  <option value="">-- Pilih Kategori --</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.name}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400">
-                  <ChevronDown size={18} />
-                </div>
-              </div>
+              <select
+                id="quick-add-category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="h-12 w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] px-3.5 text-sm font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/20 transition"
+                required
+              >
+                <option value="">-- Pilih Kategori --</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.name}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+
+              <CategoryBudgetHint
+                categoryName={category}
+                amount={amount}
+                dateValue={date}
+              />
             </div>
           )}
 
           {/* Date Input */}
           <div>
-            <label htmlFor="quick-add-date" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <label
+              htmlFor="quick-add-date"
+              className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+            >
               Tanggal
             </label>
             <input
@@ -256,7 +270,7 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
+              className="h-11 w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] px-3.5 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/20 transition"
               required
             />
           </div>
@@ -266,7 +280,7 @@ export default function QuickAddSheet({ isOpen, onClose, onSaved }) {
             <button
               type="submit"
               disabled={submitting}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 active:scale-[0.98] transition disabled:opacity-60 disabled:cursor-not-allowed"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-green-700 text-sm font-semibold text-white shadow-xs hover:bg-green-800 active:scale-[0.98] transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {submitting ? <Spinner size={18} /> : null}
               <span>{submitting ? "Menyimpan..." : "Simpan Transaksi"}</span>

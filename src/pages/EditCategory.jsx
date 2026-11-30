@@ -40,14 +40,30 @@ export default function EditCategory({ isOpen, editData, setEditData, onClose, o
     });
   };
 
+  const handleLimitChange = (e) => {
+    const digits = e.target.value.replace(/\D/g, "");
+    const normalized = digits.replace(/^0+(?=\d)/, "");
+    setEditData({
+      ...editData,
+      limit: normalized,
+    });
+  };
+
+  const rawLimitDigits = String(editData.limit ?? "").replace(/\D/g, "");
+  const formattedLimit = rawLimitDigits
+    ? Number(rawLimitDigits).toLocaleString("id-ID")
+    : "";
+
+  const isSaveDisabled = submitting || !editData.name?.trim();
+
   return (
     <>
       <style>{`
         @keyframes popup {
-          0% { transform: scale(0.7); opacity: 0; }
+          0% { transform: scale(0.92); opacity: 0; }
           100% { transform: scale(1); opacity: 1; }
         }
-        .animate-popup { animation: popup 0.3s ease-out; }
+        .animate-popup { animation: popup 0.2s ease-out; }
 
         @keyframes fade-in {
           0% { opacity: 0; }
@@ -56,52 +72,91 @@ export default function EditCategory({ isOpen, editData, setEditData, onClose, o
         .animate-fade-in { animation: fade-in 0.2s ease-out; }
       `}</style>
 
-      <div onClick={handleBackdropClick} className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-black/50">
-        <div ref={modalRef} role="dialog" aria-modal="true" tabIndex={-1} className="animate-popup w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 outline-none">
-          <h2 className="mb-4 text-xl font-semibold text-slate-800 dark:text-slate-100">
-            {editData.id ? "Edit Category" : "Add Category"}
+      <div onClick={handleBackdropClick} className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-black/50 p-4">
+        <div
+          ref={modalRef}
+          role="dialog"
+          aria-modal="true"
+          tabIndex={-1}
+          className="animate-popup w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-6 shadow-xl outline-none"
+        >
+          <h2 className="mb-4 text-xl font-semibold text-slate-900 dark:text-slate-100">
+            {editData.id ? "Edit Kategori" : "Tambah Kategori"}
           </h2>
 
           <div className="space-y-4">
-            <input
-              type="text"
-              name="name"
-              value={editData.name}
-              onChange={handleChange}
-              placeholder="Category name"
-              className="w-full rounded-lg border dark:border-slate-600 p-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none dark:bg-slate-700 dark:text-slate-200"
-            />
-
-            <div className="flex items-center gap-3">
-              <input
-                type="color"
-                name="color"
-                value={editData.color}
-                onChange={handleChange}
-                className="w-10 h-10 rounded cursor-pointer border dark:border-slate-600 shrink-0"
-              />
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Nama Kategori
+              </label>
               <input
                 type="text"
-                name="color"
-                value={editData.color}
+                name="name"
+                value={editData.name}
                 onChange={handleChange}
-                placeholder="#06B6D4"
-                className="w-full rounded-lg border dark:border-slate-600 p-3 font-mono text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none dark:bg-slate-700 dark:text-slate-200"
+                placeholder="cth: Pangan, Transportasi"
+                className="w-full rounded-lg border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#1B2622] p-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-green-700 focus:ring-2 focus:ring-green-600/30 outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                Icon
+              <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Limit Pengeluaran / Bulan (Opsional)
+              </label>
+              <div className="relative flex items-center">
+                <span className="pointer-events-none absolute left-3 text-sm font-medium text-slate-500 dark:text-slate-400">
+                  Rp
+                </span>
+                <input
+                  type="text"
+                  name="limit"
+                  inputMode="numeric"
+                  value={formattedLimit}
+                  onChange={handleLimitChange}
+                  placeholder="0"
+                  className="w-full rounded-lg border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#1B2622] py-2.5 pl-10 pr-3 font-mono text-sm tabular-nums text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-green-700 focus:ring-2 focus:ring-green-600/30 outline-none"
+                />
+              </div>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Kosongkan atau isi 0 jika tanpa limit bulanan
+              </p>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Warna
+              </label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="color"
+                  name="color"
+                  value={editData.color || "#15803D"}
+                  onChange={handleChange}
+                  className="h-10 w-10 shrink-0 cursor-pointer rounded-lg border border-[#E4E6E1] dark:border-[#263530] bg-transparent p-0.5"
+                />
+                <input
+                  type="text"
+                  name="color"
+                  value={editData.color}
+                  onChange={handleChange}
+                  placeholder="#15803D"
+                  className="w-full rounded-lg border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#1B2622] p-2.5 font-mono text-sm text-slate-900 dark:text-slate-100 focus:border-green-700 focus:ring-2 focus:ring-green-600/30 outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Ikon
               </label>
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search icon name..."
-                className="w-full rounded-lg border dark:border-slate-600 p-2 mb-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none dark:bg-slate-700 dark:text-slate-200"
+                placeholder="Cari nama ikon..."
+                className="mb-2 w-full rounded-lg border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#1B2622] p-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-green-700 focus:ring-2 focus:ring-green-600/30 outline-none"
               />
-              <div className="grid grid-cols-8 gap-2 max-h-40 overflow-y-auto p-2 rounded-lg border dark:border-slate-600">
+              <div className="grid max-h-40 grid-cols-8 gap-2 overflow-y-auto rounded-lg border border-[#E4E6E1] dark:border-[#263530] p-2">
                 {filtered.map((icon) => (
                   <button
                     key={icon}
@@ -109,10 +164,10 @@ export default function EditCategory({ isOpen, editData, setEditData, onClose, o
                       setEditData({ ...editData, icon });
                       setSearch("");
                     }}
-                    className={`flex items-center justify-center w-9 h-9 rounded-lg border text-lg transition ${
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg border text-lg transition ${
                       editData.icon === icon
-                        ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600"
-                        : "border-slate-200 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:border-indigo-300 hover:text-indigo-500"
+                        ? "border-green-700 bg-[#E8F3EC] dark:bg-green-950/60 text-green-700 dark:text-green-400"
+                        : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-green-600 hover:text-green-700 dark:hover:text-green-400"
                     }`}
                     title={icon}
                     type="button"
@@ -122,21 +177,21 @@ export default function EditCategory({ isOpen, editData, setEditData, onClose, o
                 ))}
                 {search && filtered.length === 0 && (
                   <div className="col-span-8 py-3 text-center text-sm text-slate-400 dark:text-slate-500">
-                    No matching icon.
+                    Tidak ada ikon yang cocok.
                   </div>
                 )}
               </div>
               {editData.icon && (
-                <div className="flex items-center justify-between mt-2">
-                  <p className="text-xs text-slate-400 dark:text-slate-500">
-                    Selected: <code className="text-indigo-500">fa-{editData.icon}</code>
+                <div className="mt-2 flex items-center justify-between">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Terpilih: <code className="text-green-700 dark:text-green-400">fa-{editData.icon}</code>
                   </p>
                   <button
                     onClick={() => setEditData({ ...editData, icon: "" })}
-                    className="text-xs text-red-400 hover:text-red-600 transition"
+                    className="text-xs text-rose-500 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300 transition"
                     type="button"
                   >
-                    Clear
+                    Hapus ikon
                   </button>
                 </div>
               )}
@@ -146,30 +201,32 @@ export default function EditCategory({ isOpen, editData, setEditData, onClose, o
                     setEditData({ ...editData, icon: search });
                     setSearch("");
                   }}
-                  className="mt-2 w-full border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-lg py-2 text-sm text-slate-500 dark:text-slate-400 hover:border-indigo-400 hover:text-indigo-600 transition flex items-center justify-center gap-2"
+                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-600 py-2 text-sm text-slate-600 dark:text-slate-300 hover:border-green-600 hover:text-green-700 dark:hover:text-green-400 transition"
                   type="button"
                 >
-                  <i className="fa-solid fa-magic" />
-                  Use custom icon: <code>fa-{search}</code>
+                  <i className="fa-solid fa-wand-magic-sparkles" />
+                  Gunakan ikon kustom: <code>fa-{search}</code>
                 </button>
               )}
             </div>
 
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-2">
               <button
+                type="button"
                 onClick={onClose}
                 disabled={submitting}
-                className="rounded-lg bg-slate-200 dark:bg-slate-600 dark:text-slate-200 px-4 py-2 hover:bg-slate-300 dark:hover:bg-slate-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-slate-200 dark:disabled:hover:bg-slate-600"
+                className="rounded-lg bg-slate-200 dark:bg-slate-700 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Cancel
+                Batal
               </button>
               <button
+                type="button"
                 onClick={handleSave}
-                disabled={submitting}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-indigo-600 flex items-center gap-2"
+                disabled={isSaveDisabled}
+                className="flex items-center gap-2 rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-green-700"
               >
                 {submitting && <Spinner size={16} />}
-                {submitting ? "Saving..." : "Save"}
+                {submitting ? "Menyimpan..." : "Simpan"}
               </button>
             </div>
           </div>

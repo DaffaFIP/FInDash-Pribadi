@@ -1,13 +1,29 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <title>financial-dashboard</title>
+    <title>FinDash — Buku Kas &amp; Pos Anggaran</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("findash_theme");
+          var isDark =
+            saved === "dark" ||
+            (saved !== "light" &&
+              window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.classList.toggle("dark", isDark);
+          document.documentElement.style.colorScheme = isDark ? "dark" : "light";
+        } catch {
+          // Ignore storage access errors
+        }
+      })();
+    </script>
   </head>
-  <body class="bg-white dark:bg-slate-900">
+  <body class="bg-[#F7F6F2] text-slate-900 dark:bg-[#0C1210] dark:text-slate-100 antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

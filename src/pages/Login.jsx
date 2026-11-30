@@ -4,37 +4,48 @@ import {
   onAuthStateChanged,
   signOut,
 } from "firebase/auth";
+import { KeyRound, LogOut, Moon, Sun, Trash2 } from "lucide-react";
 
 import { auth } from "../firebase";
+import { useTheme } from "../context/ThemeContext";
+import { useFirestore } from "../context/FirestoreContext";
 import ChangePassModal from "./ChangePassModal";
 import SuccessModal from "./SuccessModal";
 import DataExportImport from "./DataExportImport";
 import MasterCategory from "./MasterCategory";
+import ResetDataModal from "../components/ResetDataModal";
 import Spinner from "../components/Spinner";
-
-// ...existing code...
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isChangePwOpen, setIsChangePwOpen] = useState(false);
+  const [isResetOpen, setIsResetOpen] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
 
-  const getLoginErrorMessage = (code) => ({
-    "auth/invalid-credential": "Email atau password salah.",
-    "auth/invalid-email": "Format email tidak valid.",
-    "auth/user-disabled": "Akun ini telah dinonaktifkan.",
-    "auth/user-not-found": "Email belum terdaftar.",
-    "auth/wrong-password": "Email atau password salah.",
-    "auth/too-many-requests": "Terlalu banyak percobaan. Coba lagi nanti.",
-  }[code] || "Login gagal. Periksa kembali data Anda.");
+  const { theme, setTheme } = useTheme();
+  const firestore = useFirestore();
+  const expenseCount = firestore?.expense?.data?.length ?? 0;
+  const incomeCount = firestore?.income?.data?.length ?? 0;
+  const categoryCount = firestore?.mastercategory?.data?.length ?? 0;
+  const isOnline = firestore?.isOnline ?? true;
+  const deleteAllUserData = firestore?.deleteAllUserData;
 
-  // CEK USER LOGIN
+  const getLoginErrorMessage = (code) =>
+    ({
+      "auth/invalid-credential": "Email atau kata sandi salah.",
+      "auth/invalid-email": "Format email tidak valid.",
+      "auth/user-disabled": "Akun ini telah dinonaktifkan.",
+      "auth/user-not-found": "Email belum terdaftar.",
+      "auth/wrong-password": "Email atau kata sandi salah.",
+      "auth/too-many-requests": "Terlalu banyak percobaan. Coba lagi nanti.",
+    }[code] || "Gagal masuk. Periksa kembali email dan kata sandi Anda.");
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
@@ -43,132 +54,137 @@ export default function Login() {
     return () => unsubscribe();
   }, []);
 
-  // LOGIN
   const handleLogin = async (e) => {
     e.preventDefault();
-
     setIsLoading(true);
-    setMessage("");
+    setErrorMsg("");
 
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      setSuccessMsg("Login successful!");
+      setSuccessMsg("Berhasil masuk ke FinDash!");
       setShowSuccess(true);
     } catch (error) {
-      setMessage(getLoginErrorMessage(error.code));
+      setErrorMsg(getLoginErrorMessage(error.code));
     } finally {
       setIsLoading(false);
     }
   };
 
-  // LOGOUT
   const handleLogout = async () => {
     setIsLoading(true);
-    setMessage("");
-    await signOut(auth);
-    setIsLoading(false);
-    setSuccessMsg("Logout successful!");
+    setErrorMsg("");
+    try {
+      await signOut(auth);
+      setSuccessMsg("Berhasil keluar dari akun.");
+      setShowSuccess(true);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResetAllData = async () => {
+    if (!deleteAllUserData) return;
+    const summary = await deleteAllUserData();
+    setIsResetOpen(false);
+    setSuccessMsg(
+      `Seluruh data berhasil dihapus (${summary.expense} pengeluaran, ${summary.income} pemasukan, ${summary.mastercategory} kategori).`
+    );
     setShowSuccess(true);
   };
 
-
-
-  return (
-      <div className="min-h-screen bg-slate-100 dark:bg-slate-900 p-3 pb-24 sm:p-6 md:pb-6">
-      <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-col lg:flex-row gap-6">
-      <div className="w-full rounded-2xl bg-white dark:bg-slate-800 p-6 shadow">
-        <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 mb-6">
-          Firebase Login
-        </h1>
-
-        {user ? (
-          <div>
-            <div className="flex items-center space-x-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold">
-                {user.email?.charAt(0).toUpperCase()}
-              </div>
-              <div>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Welcome back,</p>
-                <p className="text-base font-semibold text-slate-700 dark:text-slate-300">
-                  {user.email}
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={handleLogout}
-              disabled={isLoading}
-              className="w-full py-3 px-4 text-white bg-red-600 hover:bg-red-700 rounded-lg font-medium transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow"
-            >
-              {isLoading ? (
-                <span className="flex items-center justify-center">
-                  <Spinner size={16} className="-ml-1 mr-2" />
-                  Logout...
-                </span>
-              ) : (
-                "Logout"
-              )}
-            </button>
-
-            <button
-              onClick={() => setIsChangePwOpen(true)}
-              className="mt-2 w-full text-center text-xs text-slate-400 dark:text-slate-500 hover:text-indigo-500 transition"
-            >
-              Change Password
-            </button>
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-10 sm:py-16">
+        <div className="rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-6 sm:p-8">
+          <div className="mb-6">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+              Masuk ke FinDash
+            </h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Kelola buku kas dan pos anggaran pribadi Anda.
+            </p>
           </div>
-        ) : (
-          <form onSubmit={handleLogin}>
-            <div className="mb-4">
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
               <label
                 htmlFor="email"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
               >
                 Email
               </label>
               <input
                 id="email"
                 type="email"
-                placeholder="Enter email"
+                placeholder="nama@email.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="w-full rounded-lg border dark:border-slate-600 p-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none dark:bg-slate-700 dark:text-slate-200"
+                className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/20"
               />
             </div>
 
-            <div className="mb-4">
+            <div>
               <label
                 htmlFor="password"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
               >
-                Password
+                Kata Sandi
               </label>
               <div className="relative">
                 <input
                   id="password"
                   type={showPassword ? "text" : "password"}
-                  placeholder="Enter password"
+                  placeholder="Masukkan kata sandi"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  className="w-full rounded-lg border dark:border-slate-600 p-3 pr-12 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none dark:bg-slate-700 dark:text-slate-200"
+                  className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] px-3.5 py-2.5 pr-11 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/20"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-indigo-500 dark:text-slate-400 dark:hover:text-indigo-400 transition"
+                  aria-label={
+                    showPassword
+                      ? "Sembunyikan kata sandi"
+                      : "Tampilkan kata sandi"
+                  }
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-green-700 dark:hover:text-green-400 transition"
                 >
                   {showPassword ? (
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="h-5 w-5"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
+                      />
                     </svg>
                   ) : (
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="h-5 w-5"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                      />
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                      />
                     </svg>
                   )}
                 </button>
@@ -178,47 +194,200 @@ export default function Login() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 px-4 text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg font-medium transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow"
+              className="w-full rounded-xl bg-green-700 hover:bg-green-800 px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isLoading ? (
-                <span className="flex items-center justify-center">
-                  <Spinner size={16} className="-ml-1 mr-2" />
-                  Login...
+                <span className="inline-flex items-center justify-center gap-2">
+                  <Spinner size={16} />
+                  Memproses...
                 </span>
               ) : (
-                "Login"
+                "Masuk"
               )}
             </button>
           </form>
-        )}
 
-        {message && (
-          <div
-            className={`mt-4 p-3 rounded-lg text-center font-medium ${
-              message.includes("successful")
-                ? "bg-green-100 dark:bg-green-900/20 text-green-800 dark:text-green-300"
-                : "bg-red-100 dark:bg-red-900/20 text-red-800 dark:text-red-300"
-            }`}
-          >
-            {message}
+          {errorMsg && (
+            <div className="mt-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 p-3 text-center text-sm font-medium text-rose-700 dark:text-rose-300">
+              {errorMsg}
+            </div>
+          )}
+        </div>
+
+        <SuccessModal
+          isOpen={showSuccess}
+          onClose={() => setShowSuccess(false)}
+          message={successMsg}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+          Admin &amp; Pengaturan
+        </h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Kelola akun, tema tampilan, pencadangan Excel, dan master kategori.
+        </p>
+      </div>
+
+      {errorMsg && (
+        <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 px-4 py-3 text-sm font-medium text-rose-700 dark:text-rose-300">
+          {errorMsg}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Kiri: Akun & Tampilan */}
+        <section className="rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-6 flex flex-col justify-between gap-6">
+          <div className="space-y-5">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+              Akun &amp; Tampilan
+            </h2>
+
+            <div className="flex items-center gap-3.5 rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2]/70 dark:bg-[#0C1210]/60 p-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#CFE3D6] dark:border-green-800/60 bg-[#E8F3EC] dark:bg-green-950/60 font-bold text-base text-green-800 dark:text-green-300">
+                {user.email?.charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Masuk sebagai
+                </p>
+                <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  {user.email}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4E6E1] dark:border-[#263530] px-4 py-3">
+              <div>
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                  Tema Aplikasi
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Pilih tampilan terang atau gelap
+                </p>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Pilih tema aplikasi"
+                className="inline-flex rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2] dark:bg-[#0C1210] p-1"
+              >
+                <button
+                  type="button"
+                  onClick={() => setTheme("light")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    theme === "light"
+                      ? "bg-white dark:bg-[#1B2622] text-green-800 shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                  }`}
+                >
+                  <Sun size={14} />
+                  Terang
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTheme("dark")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    theme === "dark"
+                      ? "bg-[#1B2622] text-green-300 shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                  }`}
+                >
+                  <Moon size={14} />
+                  Gelap
+                </button>
+              </div>
+            </div>
           </div>
-        )}
+
+          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[#E4E6E1] dark:border-[#263530]">
+            <button
+              type="button"
+              onClick={() => setIsChangePwOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl border border-[#E4E6E1] dark:border-[#263530] px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:border-green-600 hover:text-green-700 dark:hover:text-green-400 transition"
+            >
+              <KeyRound size={16} />
+              Ubah Kata Sandi
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={isLoading}
+              className="ml-auto inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isLoading ? (
+                <>
+                  <Spinner size={16} />
+                  Keluar...
+                </>
+              ) : (
+                <>
+                  <LogOut size={16} />
+                  Keluar
+                </>
+              )}
+            </button>
+          </div>
+        </section>
+
+        {/* Kanan: Manajemen Data & Zona Berbahaya */}
+        <section className="rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-6 space-y-5">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+              Manajemen Data
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Ekspor cadangan atau impor transaksi dan kategori dari file Excel.
+            </p>
+          </div>
+
+          <DataExportImport
+            user={user}
+            onSuccess={(msg) => {
+              setErrorMsg("");
+              setSuccessMsg(msg);
+              setShowSuccess(true);
+            }}
+            onError={(msg) => setErrorMsg(msg)}
+          />
+
+          <div className="border-t border-[#E4E6E1] dark:border-[#263530] pt-5">
+            <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 p-4 space-y-3">
+              <div>
+                <h3 className="text-sm font-bold text-rose-700 dark:text-rose-400">
+                  Zona Berbahaya
+                </h3>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                  Menghapus seluruh catatan pengeluaran, pemasukan, dan master
+                  kategori milik akun ini secara permanen.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsResetOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2 text-xs font-semibold text-white transition"
+              >
+                <Trash2 size={15} />
+                Hapus Seluruh Data
+              </button>
+            </div>
+          </div>
+        </section>
       </div>
 
-      {user && (
-        <DataExportImport
-          user={user}
-          onSuccess={(msg) => { setSuccessMsg(msg); setShowSuccess(true); }}
-          onError={(msg) => setMessage(msg)}
-        />
-      )}
-      </div>
-
-      {user && (
-        <MasterCategory
-          onSuccess={(msg) => { setSuccessMsg(msg); setShowSuccess(true); }}
-        />
-      )}
+      <MasterCategory
+        onSuccess={(msg) => {
+          setSuccessMsg(msg);
+          setShowSuccess(true);
+        }}
+      />
 
       <ChangePassModal
         isOpen={isChangePwOpen}
@@ -231,12 +400,24 @@ export default function Login() {
         }}
       />
 
+      <ResetDataModal
+        isOpen={isResetOpen}
+        onClose={() => setIsResetOpen(false)}
+        userEmail={user.email || ""}
+        counts={{
+          expense: expenseCount,
+          income: incomeCount,
+          mastercategory: categoryCount,
+        }}
+        isOnline={isOnline}
+        onConfirm={handleResetAllData}
+      />
+
       <SuccessModal
         isOpen={showSuccess}
         onClose={() => setShowSuccess(false)}
         message={successMsg}
       />
-    </div>
     </div>
   );
 }

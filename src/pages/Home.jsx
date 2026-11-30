@@ -3,26 +3,39 @@ import { Link } from "react-router-dom";
 import Header from "./Header";
 import ExpenseList from "./ExpenseList";
 import IncomeList from "./IncomeList";
+import CategoryBudgetBoard from "../components/CategoryBudgetBoard";
 import { useFirestore } from "../context/FirestoreContext";
-import { ArrowDownLeft, ArrowUpRight, ArrowRight, ChevronDown } from "lucide-react";
+import { parseLocalDate, todayWIB } from "../utils/time";
+import { ArrowDownLeft, ArrowUpRight, ArrowRight } from "lucide-react";
 
 export default function Home({ user }) {
   const { expense, income, mastercategory } = useFirestore();
   const loading = expense.loading || income.loading;
   const categories = mastercategory?.data || [];
 
+  const [currentDate, setCurrentDate] = useState(() => todayWIB());
+  const activeYear = currentDate.getFullYear();
+  const activeMonth = currentDate.getMonth();
+
   const [activeFilter, setActiveFilter] = useState("all"); // 'all' | 'expense' | 'income' | categoryName
   const [desktopTab, setDesktopTab] = useState("all"); // 'all' | 'expense' | 'income'
+  const [periodMode, setPeriodMode] = useState("selectedMonth"); // 'selectedMonth' | 'all'
+  const [boardCategory, setBoardCategory] = useState("");
 
-  // Merge and sort recent transactions chronologically
+  const handleSelectBoardCategory = (catName) => {
+    setBoardCategory((prev) => (prev === catName ? "" : catName));
+    setDesktopTab((prev) => (prev === "income" ? "all" : prev));
+  };
+
+  // Merge and sort recent transactions chronologically (for mobile feed)
   const recentTransactions = useMemo(() => {
     const exps = (expense.data || []).map((e) => ({ ...e, _type: "expense" }));
     const incs = (income.data || []).map((i) => ({ ...i, _type: "income" }));
     const all = [...exps, ...incs];
 
     all.sort((a, b) => {
-      const da = a.Date ? new Date(a.Date).getTime() : 0;
-      const db = b.Date ? new Date(b.Date).getTime() : 0;
+      const da = parseLocalDate(a.Date)?.getTime() || 0;
+      const db = parseLocalDate(b.Date)?.getTime() || 0;
       return db - da;
     });
 
@@ -30,24 +43,37 @@ export default function Home({ user }) {
   }, [expense.data, income.data]);
 
   const filteredTransactions = useMemo(() => {
-    if (activeFilter === "expense") {
-      return recentTransactions.filter((t) => t._type === "expense");
-    }
-    if (activeFilter === "income") {
-      return recentTransactions.filter((t) => t._type === "income");
-    }
-    if (activeFilter !== "all") {
-      return recentTransactions.filter((t) => t.category === activeFilter);
-    }
-    return recentTransactions;
-  }, [recentTransactions, activeFilter]);
+    return recentTransactions.filter((t) => {
+      if (periodMode === "selectedMonth") {
+        const d = parseLocalDate(t.Date);
+        if (!d || d.getFullYear() !== activeYear || d.getMonth() !== activeMonth) {
+          return false;
+        }
+      }
 
-  const currency = (val) => Number(val).toLocaleString("id-ID");
+      if (boardCategory) {
+        return t._type === "expense" && t.category === boardCategory;
+      }
+
+      if (activeFilter === "expense") return t._type === "expense";
+      if (activeFilter === "income") return t._type === "income";
+      if (activeFilter !== "all") return t.category === activeFilter;
+      return true;
+    });
+  }, [
+    recentTransactions,
+    periodMode,
+    activeYear,
+    activeMonth,
+    boardCategory,
+    activeFilter,
+  ]);
+
+  const currency = (val) => Math.round(Number(val || 0)).toLocaleString("id-ID");
 
   const formatDate = (val) => {
-    if (!val) return "-";
-    const d = new Date(val);
-    if (Number.isNaN(d.getTime())) return "-";
+    const d = parseLocalDate(val);
+    if (!d) return "-";
     return d.toLocaleDateString("id-ID", {
       day: "numeric",
       month: "short",
@@ -55,23 +81,36 @@ export default function Home({ user }) {
     });
   };
 
-  return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-900 p-3 sm:p-6 transition-colors">
-      <div className="mx-auto max-w-6xl space-y-5">
+  const periodYear = periodMode === "selectedMonth" ? activeYear : null;
+  const periodMonth = periodMode === "selectedMonth" ? activeMonth : null;
 
-        {/* Ledger Summary Card (Single Source of Balance Truth) */}
-        <Header />
+  return (
+    <div className="px-3 py-4 sm:px-6 sm:py-6 transition-colors">
+      <div className="mx-auto max-w-6xl space-y-5">
+        {/* Ledger Summary Card */}
+        <Header selectedDate={currentDate} onChangeDate={setCurrentDate} />
+
+        {/* Monthly Category Limit Board */}
+        <CategoryBudgetBoard
+          year={activeYear}
+          month={activeMonth}
+          activeCategory={boardCategory}
+          onSelectCategory={handleSelectBoardCategory}
+        />
 
         {/* MOBILE VIEW (< md) */}
         <div className="md:hidden space-y-4">
-          {/* Category & Type Filter Dropdown (Full Width) */}
-          <div className="relative w-full">
+          {/* Period & Category Controls */}
+          <div className="flex items-center gap-2">
             <select
               id="home-category-filter"
-              value={activeFilter}
-              onChange={(e) => setActiveFilter(e.target.value)}
+              value={boardCategory || activeFilter}
+              onChange={(e) => {
+                if (boardCategory) setBoardCategory("");
+                setActiveFilter(e.target.value);
+              }}
               aria-label="Pilih Kategori Transaksi"
-              className="h-11 w-full appearance-none rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 pr-10 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 shadow-xs transition"
+              className="h-11 min-w-0 flex-1 rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] px-3.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/20 transition"
             >
               <option value="all">Semua Transaksi</option>
               <option value="expense">Semua Pengeluaran</option>
@@ -86,58 +125,83 @@ export default function Home({ user }) {
                 </optgroup>
               )}
             </select>
-            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400">
-              <ChevronDown size={17} />
+
+            <div className="flex shrink-0 rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-1">
+              <button
+                type="button"
+                onClick={() => setPeriodMode("selectedMonth")}
+                className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+                  periodMode === "selectedMonth"
+                    ? "bg-[#E8F3EC] text-green-800 dark:bg-green-950/70 dark:text-green-300"
+                    : "text-slate-600 dark:text-slate-400"
+                }`}
+              >
+                Bulan
+              </button>
+              <button
+                type="button"
+                onClick={() => setPeriodMode("all")}
+                className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+                  periodMode === "all"
+                    ? "bg-[#E8F3EC] text-green-800 dark:bg-green-950/70 dark:text-green-300"
+                    : "text-slate-600 dark:text-slate-400"
+                }`}
+              >
+                Semua
+              </button>
             </div>
           </div>
 
           {/* Transactions Ledger Container */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-4 py-3">
+          <div className="rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[#E4E6E1] dark:border-[#263530] px-4 py-3">
               <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                 Riwayat Transaksi Terkini
               </h3>
-              <span className="text-xs text-slate-400 dark:text-slate-500">
+              <span className="font-mono text-xs text-slate-400 dark:text-slate-500 tabular-nums">
                 {filteredTransactions.length} catatan
               </span>
             </div>
 
             {loading ? (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 p-4 space-y-3">
-                <div className="h-12 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
-                <div className="h-12 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
-                <div className="h-12 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
+              <div className="p-4 space-y-3">
+                <div className="h-14 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+                <div className="h-14 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+                <div className="h-14 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
               </div>
             ) : filteredTransactions.length === 0 ? (
               <div className="px-4 py-12 text-center">
                 <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
-                  Belum ada transaksi pada kategori ini
+                  Belum ada transaksi pada periode atau kategori ini
                 </p>
                 <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
                   Sentuh tombol (+) di navigasi bawah untuk mencatat.
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="divide-y divide-[#E4E6E1] dark:divide-[#263530]">
                 {filteredTransactions.slice(0, 15).map((item) => {
                   const isIncome = item._type === "income";
                   return (
                     <div
                       key={`${item._type}-${item.id}`}
-                      className={`flex items-center justify-between px-4 py-3.5 transition hover:bg-slate-50/50 dark:hover:bg-slate-800/40 ${
+                      className={`flex items-center justify-between px-4 py-3.5 transition hover:bg-[#F7F6F2]/70 dark:hover:bg-[#1B2622]/60 ${
                         item._pending ? "opacity-60" : ""
                       }`}
                     >
-                      {/* Left: Icon & Description */}
                       <div className="flex items-center gap-3 min-w-0 pr-3">
                         <span
                           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                             isIncome
-                              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400"
+                              ? "bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-400"
                               : "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400"
                           }`}
                         >
-                          {isIncome ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
+                          {isIncome ? (
+                            <ArrowDownLeft size={18} />
+                          ) : (
+                            <ArrowUpRight size={18} />
+                          )}
                         </span>
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -148,7 +212,7 @@ export default function Home({ user }) {
                             {item.category && (
                               <>
                                 <span>•</span>
-                                <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate max-w-[110px]">
+                                <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate max-w-[110px]">
                                   {item.category}
                                 </span>
                               </>
@@ -157,19 +221,22 @@ export default function Home({ user }) {
                         </div>
                       </div>
 
-                      {/* Right: Amount */}
                       <div className="shrink-0 text-right">
                         <p
                           className={`font-mono text-sm sm:text-base font-bold tabular-nums ${
                             isIncome
-                              ? "text-emerald-600 dark:text-emerald-400"
+                              ? "text-teal-600 dark:text-teal-400"
                               : "text-rose-600 dark:text-rose-400"
                           }`}
                         >
-                          {isIncome ? `+${currency(item.amount)}` : `-${currency(item.amount)}`}
+                          {isIncome
+                            ? `+Rp ${currency(item.amount)}`
+                            : `-Rp ${currency(item.amount)}`}
                         </p>
                         {item._pending && (
-                          <span className="text-[10px] text-amber-500 font-medium">pending</span>
+                          <span className="text-[10px] text-amber-500 font-medium">
+                            menunggu sinkronisasi
+                          </span>
                         )}
                       </div>
                     </div>
@@ -181,47 +248,95 @@ export default function Home({ user }) {
 
           {/* Advanced Filter / Full Table Accordion */}
           <div className="pt-1">
-            <details className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-              <summary className="flex cursor-pointer items-center justify-between text-xs font-semibold text-indigo-600 dark:text-indigo-400 list-none">
+            <details className="group rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-4">
+              <summary className="flex cursor-pointer items-center justify-between text-xs font-semibold text-green-700 dark:text-green-400 list-none">
                 <span>Kelola & Cari Detail Transaksi (Tabel Lengkap)</span>
                 <span className="transition-transform group-open:rotate-180">▼</span>
               </summary>
-              <div className="mt-4 space-y-6 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <ExpenseList user={user} />
-                <IncomeList user={user} />
+              <div className="mt-4 space-y-6 pt-3 border-t border-[#E4E6E1] dark:border-[#263530]">
+                <ExpenseList
+                  user={user}
+                  periodYear={periodYear}
+                  periodMonth={periodMonth}
+                  externalCategory={boardCategory || null}
+                  onClearExternalCategory={() => setBoardCategory("")}
+                />
+                <IncomeList
+                  user={user}
+                  periodYear={periodYear}
+                  periodMonth={periodMonth}
+                />
               </div>
             </details>
           </div>
         </div>
 
         {/* DESKTOP VIEW (>= md): Full Ledger Workspace */}
-        <div className="hidden md:block space-y-6">
-          {/* Desktop Filter Switcher & Quick Action */}
-          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
-            <div className="flex items-center gap-3">
-              <label htmlFor="desktop-filter-select" className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                Filter Transaksi:
-              </label>
-              <div className="relative min-w-[240px]">
-                <select
-                  id="desktop-filter-select"
-                  value={desktopTab}
-                  onChange={(e) => setDesktopTab(e.target.value)}
-                  className="h-10 w-full appearance-none rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 pr-9 text-sm font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-indigo-500 transition"
+        <div className="hidden md:block space-y-5">
+          {/* Desktop Segmented Pill Control + Period Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E6E1] dark:border-[#263530] pb-4">
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Segmented Pill: Semua | Pengeluaran | Pemasukan */}
+              <div
+                role="tablist"
+                aria-label="Filter Jenis Transaksi"
+                className="inline-flex items-center gap-1 rounded-full border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-1"
+              >
+                {[
+                  { key: "all", label: "Semua" },
+                  { key: "expense", label: "Pengeluaran" },
+                  { key: "income", label: "Pemasukan" },
+                ].map((tab) => {
+                  const active = desktopTab === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setDesktopTab(tab.key)}
+                      className={`rounded-full px-4 py-1.5 text-xs lg:text-sm font-semibold transition ${
+                        active
+                          ? "bg-[#E8F3EC] text-green-800 dark:bg-green-950/70 dark:text-green-300"
+                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Period Toggle: Bulan Terpilih | Semua Waktu */}
+              <div className="inline-flex items-center gap-1 rounded-full border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-1">
+                <button
+                  type="button"
+                  onClick={() => setPeriodMode("selectedMonth")}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    periodMode === "selectedMonth"
+                      ? "bg-[#E8F3EC] text-green-800 dark:bg-green-950/70 dark:text-green-300"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+                  }`}
                 >
-                  <option value="all">Semua Transaksi</option>
-                  <option value="expense">Pengeluaran Saja</option>
-                  <option value="income">Pemasukan Saja</option>
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
-                  <ChevronDown size={16} />
-                </div>
+                  Bulan Terpilih
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPeriodMode("all")}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    periodMode === "all"
+                      ? "bg-[#E8F3EC] text-green-800 dark:bg-green-950/70 dark:text-green-300"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+                  }`}
+                >
+                  Semua Waktu
+                </button>
               </div>
             </div>
 
             <Link
               to="/analytics"
-              className="flex items-center gap-1.5 text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+              className="flex items-center gap-1.5 text-sm font-semibold text-green-700 dark:text-green-400 hover:underline"
             >
               <span>Buka Grafik & Analisis</span>
               <ArrowRight size={16} />
@@ -231,14 +346,37 @@ export default function Home({ user }) {
           {/* Desktop Content by Tab */}
           {desktopTab === "all" && (
             <div className="space-y-6">
-              <ExpenseList user={user} />
-              <IncomeList user={user} />
+              <ExpenseList
+                user={user}
+                periodYear={periodYear}
+                periodMonth={periodMonth}
+                externalCategory={boardCategory || null}
+                onClearExternalCategory={() => setBoardCategory("")}
+              />
+              <IncomeList
+                user={user}
+                periodYear={periodYear}
+                periodMonth={periodMonth}
+              />
             </div>
           )}
-          {desktopTab === "expense" && <ExpenseList user={user} />}
-          {desktopTab === "income" && <IncomeList user={user} />}
+          {desktopTab === "expense" && (
+            <ExpenseList
+              user={user}
+              periodYear={periodYear}
+              periodMonth={periodMonth}
+              externalCategory={boardCategory || null}
+              onClearExternalCategory={() => setBoardCategory("")}
+            />
+          )}
+          {desktopTab === "income" && (
+            <IncomeList
+              user={user}
+              periodYear={periodYear}
+              periodMonth={periodMonth}
+            />
+          )}
         </div>
-
       </div>
     </div>
   );

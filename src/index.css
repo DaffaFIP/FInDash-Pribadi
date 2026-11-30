@@ -1,1 +1,14 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --tooltip-bg: #ffffff;
+  --tooltip-border: #e4e6e1;
+  --tooltip-color: #0f172a;
+}
+
+.dark {
+  --tooltip-bg: #141d1a;
+  --tooltip-border: #263530;
+  --tooltip-color: #f1f5f9;
+}

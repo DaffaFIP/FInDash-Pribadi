@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useFirestore } from "../context/FirestoreContext";
+import { formatCurrencyCompact } from "../utils/budget";
 import { todayWIB } from "../utils/time";
 
 const dateKey = (date) => {
@@ -31,21 +32,6 @@ const formatShortDate = (date) =>
     year: "numeric",
   });
 
-// Format: 38rb (for 38.000), 355rb (for 355.000), 9.4 jt (for 9.400.000) - without +/- prefix
-const formatCalendarShort = (value) => {
-  const abs = Math.abs(value);
-  if (abs >= 1000000) {
-    const formatted = (abs / 1000000).toLocaleString("id-ID", {
-      maximumFractionDigits: 1,
-    });
-    return `${formatted} jt`;
-  }
-  if (abs >= 1000) {
-    return `${Math.round(abs / 1000)}rb`;
-  }
-  return `${abs}`;
-};
-
 export default function Calendar() {
   const { expense, income } = useFirestore();
   const today = todayWIB();
@@ -75,7 +61,7 @@ export default function Calendar() {
         title: item.title,
         amount: Number(item.amount) || 0,
         Date: item.Date,
-        category: "Income",
+        category: "Pemasukan",
         type: "income",
         dateKey: dateKey(item.Date),
       }));
@@ -124,7 +110,8 @@ export default function Calendar() {
       cells.push(new Date(year, month, day));
     }
 
-    const trailingDays = 42 - cells.length;
+    const totalCells = Math.ceil((firstDay + totalDays) / 7) * 7;
+    const trailingDays = totalCells - cells.length;
     for (let day = 1; day <= trailingDays; day++) {
       cells.push(new Date(year, month + 1, day));
     }
@@ -163,25 +150,25 @@ export default function Calendar() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 p-2.5 sm:p-6 dark:bg-slate-900 transition-colors">
+    <div className="bg-[#F7F6F2] p-3 sm:p-6 dark:bg-[#0C1210] transition-colors">
       <div className="mx-auto max-w-6xl space-y-5">
         {error && (
-          <div className="rounded-2xl bg-rose-50 p-4 text-center text-sm text-rose-600 dark:bg-rose-900/20 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50">
+          <div className="rounded-2xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 p-4 text-center text-sm text-rose-600 dark:text-rose-400">
             {error}
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] items-start">
           {/* Calendar Grid Section */}
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white p-3 sm:p-6 shadow-xs dark:bg-slate-900 overflow-hidden">
+          <section className="rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-3.5 sm:p-6 shadow-xs overflow-hidden">
             {loading && (
-              <div className="mb-4 space-y-3" aria-label="Loading calendar">
-                <div className="h-8 w-40 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+              <div className="mb-4 space-y-3" aria-label="Memuat kalender">
+                <div className="h-8 w-40 animate-pulse rounded bg-slate-200 dark:bg-[#1B2622]" />
                 <div className="grid grid-cols-7 gap-1">
                   {Array.from({ length: 7 }, (_, index) => (
                     <div
                       key={index}
-                      className="h-14 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700"
+                      className="h-14 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]"
                     />
                   ))}
                 </div>
@@ -193,27 +180,27 @@ export default function Calendar() {
               <div className="mb-4 flex items-center justify-between">
                 <button
                   type="button"
-                  aria-label="Previous month"
+                  aria-label="Bulan sebelumnya"
                   onClick={() => changeMonth(-1)}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-95 transition"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#1B2622] text-slate-600 dark:text-slate-300 hover:border-green-600 hover:text-green-700 dark:hover:text-green-400 active:scale-95 transition cursor-pointer"
                 >
                   &#8249;
                 </button>
-                <h2 className="text-base sm:text-lg font-bold capitalize text-slate-800 dark:text-slate-100">
+                <h2 className="text-base sm:text-lg font-bold capitalize text-slate-900 dark:text-slate-100">
                   {monthLabel}
                 </h2>
                 <button
                   type="button"
-                  aria-label="Next month"
+                  aria-label="Bulan berikutnya"
                   onClick={() => changeMonth(1)}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-95 transition"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#1B2622] text-slate-600 dark:text-slate-300 hover:border-green-600 hover:text-green-700 dark:hover:text-green-400 active:scale-95 transition cursor-pointer"
                 >
                   &#8250;
                 </button>
               </div>
 
               {/* Day of Week Headers */}
-              <div className="mb-2 grid grid-cols-7 text-center text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              <div className="mb-2 grid grid-cols-7 text-center text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400">
                 {["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"].map((day) => (
                   <span key={day}>{day}</span>
                 ))}
@@ -237,25 +224,35 @@ export default function Calendar() {
                       aria-label={`Pilih ${formatDate(date)}`}
                       aria-pressed={isSelected}
                       onClick={() => setSelectedDate(date)}
-                      className={`relative flex min-h-[3.25rem] w-full min-w-0 flex-col justify-between overflow-hidden rounded-lg p-1 text-left text-[11px] transition active:scale-95 md:min-h-0 md:aspect-square md:p-1.5 md:text-xs ${
+                      className={`relative flex min-h-[3.25rem] md:h-20 lg:h-[84px] w-full min-w-0 flex-col justify-between overflow-hidden rounded-lg p-1.5 text-left text-[11px] md:text-xs transition active:scale-95 cursor-pointer ${
                         isSelected
-                          ? "ring-2 ring-indigo-600 bg-indigo-50 dark:bg-indigo-950/40"
-                          : "bg-slate-50 dark:bg-slate-800/60 hover:ring-1 hover:ring-slate-300 dark:hover:ring-slate-600"
-                      } ${isToday && !isSelected ? "ring-2 ring-indigo-400 ring-offset-1 dark:ring-offset-slate-900" : ""}`}
+                          ? "ring-2 ring-green-700 dark:ring-green-500 bg-green-50 dark:bg-green-950/40"
+                          : "border border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2]/60 dark:bg-[#1B2622]/70 hover:border-green-600/60"
+                      } ${
+                        isToday && !isSelected
+                          ? "ring-2 ring-green-600/70 ring-offset-1 dark:ring-offset-[#141D1A]"
+                          : ""
+                      }`}
                     >
-                      <span className={`text-[11px] sm:text-xs font-semibold ${isSelected ? "text-indigo-600 dark:text-indigo-300" : "text-slate-700 dark:text-slate-300"}`}>
+                      <span
+                        className={`text-[11px] sm:text-xs font-semibold ${
+                          isSelected
+                            ? "text-green-800 dark:text-green-300"
+                            : "text-slate-700 dark:text-slate-300"
+                        }`}
+                      >
                         {date.getDate()}
                       </span>
                       {(hasExp || hasInc) && (
                         <div className="mt-auto flex w-full min-w-0 flex-col gap-0 font-mono text-[9px] leading-tight tabular-nums sm:text-[10px] md:gap-0.5">
                           {hasExp && (
                             <span className="truncate text-rose-600 dark:text-rose-400 font-semibold">
-                              {formatCalendarShort(totals.expense)}
+                              {formatCurrencyCompact(totals.expense)}
                             </span>
                           )}
                           {hasInc && (
-                            <span className="truncate text-emerald-600 dark:text-emerald-400 font-semibold">
-                              {formatCalendarShort(totals.income)}
+                            <span className="truncate text-teal-600 dark:text-teal-400 font-semibold">
+                              {formatCurrencyCompact(totals.income)}
                             </span>
                           )}
                         </div>
@@ -264,7 +261,7 @@ export default function Calendar() {
                   ) : (
                     <div
                       key={key}
-                      className="flex min-h-[3.25rem] w-full min-w-0 flex-col rounded-lg bg-slate-100/40 p-1 text-left text-[11px] text-slate-300 dark:bg-slate-900/30 dark:text-slate-700 md:min-h-0 md:aspect-square md:p-1.5 md:text-xs"
+                      className="flex min-h-[3.25rem] md:h-20 lg:h-[84px] w-full min-w-0 flex-col rounded-lg border border-dashed border-[#E4E6E1]/70 dark:border-[#263530]/60 bg-[#F7F6F2]/40 dark:bg-[#0C1210]/40 p-1.5 text-left text-[11px] md:text-xs text-slate-400/70 dark:text-slate-600"
                       aria-hidden="true"
                     >
                       <span className="text-[11px] sm:text-xs">{date.getDate()}</span>
@@ -274,36 +271,36 @@ export default function Calendar() {
               </div>
 
               {/* Legend & Unit Note */}
-              <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+              <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-[#E4E6E1] dark:border-[#263530] pt-3 text-xs text-slate-500 dark:text-slate-400">
                 <div className="flex gap-4">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-rose-500" />
                     Pengeluaran
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                    <span className="h-2 w-2 rounded-full bg-teal-500" />
                     Pemasukan
                   </span>
                 </div>
-                <span className="text-[10px] text-slate-400 dark:text-slate-500 italic">
-                  *Nominal ringkas (cth: 38rb = Rp 38.000, 9.4 jt = Rp 9.400.000)
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  *Nominal ringkas (cth: 38rb = Rp 38.000, 9,4 jt = Rp 9.400.000)
                 </span>
               </div>
             </div>
           </section>
 
           {/* Selected Date Details */}
-          <div className="space-y-5">
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white p-4 sm:p-6 shadow-xs dark:bg-slate-900">
+          <div className="space-y-5 min-w-0">
+            <section className="rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-4 sm:p-6 shadow-xs">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 truncate">
+                <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
                   {formatDate(selectedDate)}
                 </h2>
                 {dateKey(selectedDate) !== dateKey(today) && (
                   <button
                     type="button"
                     onClick={jumpToToday}
-                    className="shrink-0 rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50 active:scale-95 dark:border-indigo-500/40 dark:bg-slate-800 dark:text-indigo-300 dark:hover:bg-indigo-950/40"
+                    className="shrink-0 rounded-xl border border-green-300 bg-white px-3 py-1.5 text-xs font-semibold text-green-700 transition hover:bg-green-50 active:scale-95 dark:border-green-700/60 dark:bg-[#1B2622] dark:text-green-400 dark:hover:bg-green-950/40 cursor-pointer"
                   >
                     Hari Ini
                   </button>
@@ -311,15 +308,19 @@ export default function Calendar() {
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="rounded-xl border border-rose-100 bg-rose-50/60 p-3.5 dark:border-rose-950/50 dark:bg-rose-950/20">
-                  <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">Pengeluaran</p>
+                <div className="rounded-xl border border-rose-200/70 bg-rose-50/60 p-3.5 dark:border-rose-900/50 dark:bg-rose-950/20">
+                  <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                    Pengeluaran
+                  </p>
                   <p className="mt-1 font-mono text-base sm:text-lg font-bold text-rose-700 dark:text-rose-300 tabular-nums">
                     -Rp {formatCurrency(expenseTotal)}
                   </p>
                 </div>
-                <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-3.5 dark:border-emerald-950/50 dark:bg-emerald-950/20">
-                  <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Pemasukan</p>
-                  <p className="mt-1 font-mono text-base sm:text-lg font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                <div className="rounded-xl border border-teal-200/70 bg-teal-50/60 p-3.5 dark:border-teal-900/50 dark:bg-teal-950/20">
+                  <p className="text-xs font-semibold text-teal-700 dark:text-teal-400">
+                    Pemasukan
+                  </p>
+                  <p className="mt-1 font-mono text-base sm:text-lg font-bold text-teal-700 dark:text-teal-300 tabular-nums">
                     +Rp {formatCurrency(incomeTotal)}
                   </p>
                 </div>
@@ -327,48 +328,68 @@ export default function Calendar() {
             </section>
 
             {loading && (
-              <div className="space-y-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white p-4 shadow-xs dark:bg-slate-900 sm:p-6" aria-label="Memuat transaksi">
-                <div className="h-5 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
-                <div className="h-12 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
-                <div className="h-12 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
+              <div
+                className="space-y-3 rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-4 shadow-xs sm:p-6"
+                aria-label="Memuat transaksi"
+              >
+                <div className="h-5 w-32 animate-pulse rounded bg-slate-200 dark:bg-[#1B2622]" />
+                <div className="h-12 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
+                <div className="h-12 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
               </div>
             )}
 
             {selectedRecords.length === 0 && !loading ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
+              <div className="rounded-2xl border border-dashed border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-8 text-center text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
                 Tidak ada transaksi pada tanggal ini.
               </div>
             ) : selectedRecords.length > 0 ? (
-              <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white p-4 shadow-xs dark:bg-slate-900 sm:p-6">
-                <h3 className="mb-3 text-sm font-semibold text-slate-800 dark:text-slate-200">
+              <section className="rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-4 shadow-xs sm:p-6">
+                <h3 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Daftar Transaksi ({selectedRecords.length})
                 </h3>
 
                 {/* Desktop Table View */}
-                <div className="hidden overflow-x-auto md:block">
+                <div className="hidden md:block">
                   <table className="w-full border-collapse">
-                    <thead className="border-b border-slate-100 dark:border-slate-800">
+                    <thead className="border-b border-[#E4E6E1] dark:border-[#263530]">
                       <tr>
-                        {["Judul", "Tanggal", "Kategori", "Tipe", "Nominal"].map((heading) => (
-                          <th key={heading} className="p-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400">{heading}</th>
-                        ))}
+                        <th className="py-2.5 pr-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          Transaksi
+                        </th>
+                        <th className="py-2.5 px-2 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          Tipe
+                        </th>
+                        <th className="py-2.5 pl-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          Nominal
+                        </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-[#E4E6E1] dark:divide-[#263530]">
                       {selectedRecords.map((record) => (
-                        <tr key={`${record.type}-${record.id}`} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
-                          <td className="p-3 text-sm font-medium text-slate-800 dark:text-slate-200">{record.title}</td>
-                          <td className="p-3 text-xs text-slate-500 dark:text-slate-400">{formatShortDate(record.Date)}</td>
-                          <td className="p-3 text-xs">
-                            <span className="rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-slate-600 dark:text-slate-300">
+                        <tr
+                          key={`${record.type}-${record.id}`}
+                          className="hover:bg-[#F7F6F2]/70 dark:hover:bg-[#1B2622]/60"
+                        >
+                          <td className="py-3 pr-3 align-top">
+                            <p className="text-sm font-medium leading-snug text-slate-800 dark:text-slate-200">
+                              {record.title}
+                            </p>
+                            <span className="mt-1 inline-block rounded bg-[#F7F6F2] dark:bg-[#1B2622] border border-[#E4E6E1] dark:border-[#263530] px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                               {record.category}
                             </span>
                           </td>
-                          <td className="p-3 text-xs capitalize text-slate-500 dark:text-slate-400">
+                          <td className="py-3 px-2 align-top text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
                             {record.type === "expense" ? "Pengeluaran" : "Pemasukan"}
                           </td>
-                          <td className={`p-3 font-mono text-sm font-bold tabular-nums ${record.type === "expense" ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}`}>
-                            {record.type === "expense" ? "-" : "+"}Rp {formatCurrency(record.amount)}
+                          <td
+                            className={`py-3 pl-3 align-top text-right font-mono text-sm font-bold tabular-nums whitespace-nowrap ${
+                              record.type === "expense"
+                                ? "text-rose-600 dark:text-rose-400"
+                                : "text-teal-600 dark:text-teal-400"
+                            }`}
+                          >
+                            {record.type === "expense" ? "-" : "+"}Rp{" "}
+                            {formatCurrency(record.amount)}
                           </td>
                         </tr>
                       ))}
@@ -379,19 +400,37 @@ export default function Calendar() {
                 {/* Mobile Cards View */}
                 <div className="space-y-2.5 md:hidden">
                   {selectedRecords.map((record) => (
-                    <div key={`${record.type}-${record.id}`} className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 p-3">
+                    <div
+                      key={`${record.type}-${record.id}`}
+                      className="rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2]/60 dark:bg-[#1B2622]/60 p-3"
+                    >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{record.title}</p>
-                          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{formatShortDate(record.Date)}</p>
+                          <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            {record.title}
+                          </p>
+                          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            {formatShortDate(record.Date)}
+                          </p>
                         </div>
-                        <p className={`shrink-0 font-mono text-sm font-bold tabular-nums ${record.type === "expense" ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}`}>
-                          {record.type === "expense" ? "-" : "+"}Rp {formatCurrency(record.amount)}
+                        <p
+                          className={`shrink-0 font-mono text-sm font-bold tabular-nums whitespace-nowrap ${
+                            record.type === "expense"
+                              ? "text-rose-600 dark:text-rose-400"
+                              : "text-teal-600 dark:text-teal-400"
+                          }`}
+                        >
+                          {record.type === "expense" ? "-" : "+"}Rp{" "}
+                          {formatCurrency(record.amount)}
                         </p>
                       </div>
                       <div className="mt-2 flex gap-1.5 text-xs">
-                        <span className="rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">{record.category}</span>
-                        <span className="rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">{record.type === "expense" ? "Pengeluaran" : "Pemasukan"}</span>
+                        <span className="rounded-md bg-white dark:bg-[#141D1A] border border-[#E4E6E1] dark:border-[#263530] px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                          {record.category}
+                        </span>
+                        <span className="rounded-md bg-white dark:bg-[#141D1A] border border-[#E4E6E1] dark:border-[#263530] px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                          {record.type === "expense" ? "Pengeluaran" : "Pemasukan"}
+                        </span>
                       </div>
                     </div>
                   ))}

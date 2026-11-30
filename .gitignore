@@ -57,3 +57,7 @@ Desktop.ini
 
 # Playwright MCP — screenshots & logs
 .playwright-mcp/
+
+# Graphify knowledge graph & OpenCode skill
+graphify-out/
+.opencode/

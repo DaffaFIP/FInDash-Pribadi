@@ -1,20 +1,45 @@
 import { useRef, useState } from "react";
-import { collection, query, where, getDocs, addDoc } from "firebase/firestore";
+import {
+  collection,
+  query,
+  where,
+  getDocs,
+  writeBatch,
+  doc,
+} from "firebase/firestore";
 import { db } from "../firebase";
+import { useFirestore } from "../context/FirestoreContext";
 import * as XLSX from "xlsx";
-import { Download, Upload } from "lucide-react";
+import { Download, FileSpreadsheet, Upload } from "lucide-react";
 import Spinner from "../components/Spinner";
+import { parseLocalDate, toLocalDateInputValue } from "../utils/time";
+
+const BATCH_LIMIT = 450;
+
+async function commitChunkedBatch(ops) {
+  for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
+    const chunk = ops.slice(i, i + BATCH_LIMIT);
+    const batch = writeBatch(db);
+    chunk.forEach((op) => op(batch));
+    await batch.commit();
+  }
+}
 
 export default function DataExportImport({ user, onSuccess, onError }) {
   const [exportLoading, setExportLoading] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
   const fileInputRef = useRef(null);
+  const firestore = useFirestore();
+  const isOnline = firestore?.isOnline ?? true;
 
   const handleExport = async () => {
     setExportLoading(true);
     try {
-      const [expenseSnap, incomeSnap] = await Promise.all([
+      const [expenseSnap, categorySnap, incomeSnap] = await Promise.all([
         getDocs(query(collection(db, "expense"), where("uid", "==", user.uid))),
+        getDocs(
+          query(collection(db, "mastercategory"), where("uid", "==", user.uid))
+        ),
         getDocs(query(collection(db, "income"), where("uid", "==", user.uid))),
       ]);
 
@@ -24,32 +49,70 @@ export default function DataExportImport({ user, onSuccess, onError }) {
           Title: data.title || "",
           Amount: Number(data.amount || 0),
           Category: data.category || "",
-          Date: data.Date?.toDate().toISOString().split("T")[0] || "",
+          Date: toLocalDateInputValue(data.Date),
         };
       });
+
+      const categoryData = categorySnap.docs
+        .map((d) => {
+          const data = d.data();
+          return {
+            Name: data.name || "",
+            Color: data.color || "#15803D",
+            Icon: data.icon || "tag",
+            Limit: Number(data.limit || 0),
+          };
+        })
+        .sort((a, b) => a.Name.localeCompare(b.Name, "id"));
 
       const incomeData = incomeSnap.docs.map((d) => {
         const data = d.data();
         return {
           Title: data.title || "",
           Amount: Number(data.amount || 0),
-          Date: data.Date?.toDate().toISOString().split("T")[0] || "",
+          Date: toLocalDateInputValue(data.Date),
         };
       });
 
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(expenseData), "Expense");
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(incomeData), "Income");
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(expenseData, {
+          header: ["Title", "Amount", "Category", "Date"],
+        }),
+        "Expense"
+      );
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(categoryData, {
+          header: ["Name", "Color", "Icon", "Limit"],
+        }),
+        "Category"
+      );
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(incomeData, {
+          header: ["Title", "Amount", "Date"],
+        }),
+        "Income"
+      );
       XLSX.writeFile(wb, "FinDash-Data.xlsx");
     } catch (err) {
       console.error(err);
-      onError?.("Failed to export data");
+      onError?.("Gagal mengekspor data ke Excel.");
     } finally {
       setExportLoading(false);
     }
   };
 
   const handleImport = (file) => {
+    if (!isOnline) {
+      onError?.(
+        "Tidak dapat mengimpor data saat offline. Hubungkan ke internet terlebih dahulu."
+      );
+      return;
+    }
+
     setImportLoading(true);
     const reader = new FileReader();
     reader.onload = async (e) => {
@@ -57,42 +120,147 @@ export default function DataExportImport({ user, onSuccess, onError }) {
         const data = new Uint8Array(e.target.result);
         const wb = XLSX.read(data, { type: "array", cellDates: true });
 
-        let added = 0;
+        const batchOps = [];
+        let catAdded = 0;
+        let catUpdated = 0;
+        let expAdded = 0;
+        let incAdded = 0;
 
-        const processSheet = async (sheetName, type) => {
-          const sheet = wb.Sheets[sheetName];
-          if (!sheet) return;
-          const rows = XLSX.utils.sheet_to_json(sheet);
-          for (const row of rows) {
-            const docData = {
-              title: row.Title || row.title || "",
-              amount: Number(row.Amount || row.amount || 0),
-              uid: user.uid,
-              Date: row.Date
-                ? row.Date instanceof Date
-                  ? row.Date
-                  : typeof row.Date === "number"
-                    ? new Date(Math.round((row.Date - 25569) * 86400 * 1000))
-                    : new Date(row.Date)
-                : new Date(),
-            };
-            if (type === "expense") {
-              docData.category = row.Category || row.category || "";
+        // 1. Sheet Kategori (upsert berdasarkan name lowercase agar tidak duplikat)
+        const catSheet =
+          wb.Sheets["Category"] ||
+          wb.Sheets["Categories"] ||
+          wb.Sheets["Kategori"];
+
+        if (catSheet) {
+          const existingCatSnap = await getDocs(
+            query(collection(db, "mastercategory"), where("uid", "==", user.uid))
+          );
+          const existingByName = new Map();
+          existingCatSnap.docs.forEach((d) => {
+            const name = String(d.data().name || "")
+              .trim()
+              .toLowerCase();
+            if (name) {
+              existingByName.set(name, d.ref);
             }
-            await addDoc(collection(db, type), docData);
-            added++;
+          });
+
+          const catRows = XLSX.utils.sheet_to_json(catSheet);
+          for (const row of catRows) {
+            const rawName = String(
+              row.Name ?? row.name ?? row.Nama ?? ""
+            ).trim();
+            if (!rawName) continue;
+
+            const key = rawName.toLowerCase();
+            const color =
+              String(row.Color ?? row.color ?? row.Warna ?? "#15803D").trim() ||
+              "#15803D";
+            const icon =
+              String(row.Icon ?? row.icon ?? row.Ikon ?? "tag").trim() || "tag";
+            const parsedLimit = Number(row.Limit ?? row.limit ?? 0);
+            const limit =
+              Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 0;
+
+            if (existingByName.has(key)) {
+              const existingRef = existingByName.get(key);
+              batchOps.push((batch) =>
+                batch.update(existingRef, {
+                  name: rawName,
+                  color,
+                  icon,
+                  limit,
+                })
+              );
+              catUpdated++;
+            } else {
+              const newCatRef = doc(collection(db, "mastercategory"));
+              existingByName.set(key, newCatRef);
+              batchOps.push((batch) =>
+                batch.set(newCatRef, {
+                  name: rawName,
+                  color,
+                  icon,
+                  limit,
+                  uid: user.uid,
+                })
+              );
+              catAdded++;
+            }
           }
-        };
+        }
 
-        await Promise.all([
-          processSheet("Expense", "expense"),
-          processSheet("Income", "income"),
-        ]);
+        // 2. Sheet Expense
+        const expSheet = wb.Sheets["Expense"] || wb.Sheets["Pengeluaran"];
+        if (expSheet) {
+          const rows = XLSX.utils.sheet_to_json(expSheet);
+          for (const row of rows) {
+            const title = String(
+              row.Title ?? row.title ?? row.Judul ?? ""
+            ).trim();
+            const amount = Number(row.Amount ?? row.amount ?? row.Nominal ?? 0);
+            if (!title && !amount) continue;
 
-        onSuccess?.(`Import successful! ${added} records added.`);
+            const parsedDate =
+              parseLocalDate(row.Date ?? row.date ?? row.Tanggal) ||
+              parseLocalDate(new Date());
+            const newRef = doc(collection(db, "expense"));
+            batchOps.push((batch) =>
+              batch.set(newRef, {
+                title,
+                amount: Number.isFinite(amount) ? amount : 0,
+                category: String(
+                  row.Category ?? row.category ?? row.Kategori ?? ""
+                ).trim(),
+                uid: user.uid,
+                Date: parsedDate,
+              })
+            );
+            expAdded++;
+          }
+        }
+
+        // 3. Sheet Income
+        const incSheet = wb.Sheets["Income"] || wb.Sheets["Pemasukan"];
+        if (incSheet) {
+          const rows = XLSX.utils.sheet_to_json(incSheet);
+          for (const row of rows) {
+            const title = String(
+              row.Title ?? row.title ?? row.Judul ?? ""
+            ).trim();
+            const amount = Number(row.Amount ?? row.amount ?? row.Nominal ?? 0);
+            if (!title && !amount) continue;
+
+            const parsedDate =
+              parseLocalDate(row.Date ?? row.date ?? row.Tanggal) ||
+              parseLocalDate(new Date());
+            const newRef = doc(collection(db, "income"));
+            batchOps.push((batch) =>
+              batch.set(newRef, {
+                title,
+                amount: Number.isFinite(amount) ? amount : 0,
+                uid: user.uid,
+                Date: parsedDate,
+              })
+            );
+            incAdded++;
+          }
+        }
+
+        if (batchOps.length === 0) {
+          onError?.("Tidak ada baris valid yang ditemukan pada file Excel.");
+          return;
+        }
+
+        await commitChunkedBatch(batchOps);
+
+        onSuccess?.(
+          `Impor berhasil! ${expAdded} pengeluaran, ${incAdded} pemasukan, serta ${catAdded} kategori baru & ${catUpdated} kategori diperbarui.`
+        );
       } catch (err) {
         console.error(err);
-        onError?.("Failed to import data");
+        onError?.("Gagal mengimpor data dari Excel.");
       } finally {
         setImportLoading(false);
       }
@@ -102,76 +270,112 @@ export default function DataExportImport({ user, onSuccess, onError }) {
 
   const handleDownloadTemplate = () => {
     const expenseData = [
-      { Title: "e.g. Groceries", Amount: 50000, Category: "e.g. Pangan", Date: "2026-01-01" },
+      {
+        Title: "Makan Siang",
+        Amount: 50000,
+        Category: "Pangan",
+        Date: "2026-11-01",
+      },
+    ];
+    const categoryData = [
+      {
+        Name: "Pangan",
+        Color: "#15803D",
+        Icon: "utensils",
+        Limit: 1500000,
+      },
     ];
     const incomeData = [
-      { Title: "e.g. Salary", Amount: 1000000, Date: "2026-01-01" },
+      { Title: "Gaji Bulanan", Amount: 5000000, Date: "2026-11-01" },
     ];
+
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(expenseData), "Expense");
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(incomeData), "Income");
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(expenseData),
+      "Expense"
+    );
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(categoryData),
+      "Category"
+    );
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(incomeData),
+      "Income"
+    );
     XLSX.writeFile(wb, "Import-Template.xlsx");
   };
 
   return (
-    <div className="w-full rounded-2xl bg-white dark:bg-slate-800 p-6 shadow space-y-3">
-      <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">
-        Data
-      </h2>
-      <button
-        onClick={handleExport}
-        disabled={exportLoading}
-        className="w-full py-3 px-4 text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition disabled:opacity-50 disabled:cursor-not-allowed shadow flex items-center justify-center gap-2"
-      >
-        {exportLoading ? (
-          <span className="flex items-center justify-center gap-2">
-            <Spinner size={16} />
-            Exporting...
-          </span>
-        ) : (
-          <>
-            <Download size={18} />
-            Export to Excel
-          </>
-        )}
-      </button>
+    <div className="space-y-3">
+      <div className="flex flex-col sm:flex-row gap-3">
+        <button
+          type="button"
+          onClick={handleExport}
+          disabled={exportLoading}
+          className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-green-700 hover:bg-green-800 px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {exportLoading ? (
+            <>
+              <Spinner size={16} />
+              Mengekspor...
+            </>
+          ) : (
+            <>
+              <Download size={16} />
+              Ekspor Excel
+            </>
+          )}
+        </button>
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".xlsx,.xls"
-        onChange={(e) => {
-          if (e.target.files[0]) {
-            handleImport(e.target.files[0]);
-            e.target.value = "";
-          }
-        }}
-        className="hidden"
-      />
-      <button
-        onClick={() => fileInputRef.current?.click()}
-        disabled={importLoading}
-        className="w-full py-3 px-4 text-white bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition disabled:opacity-50 disabled:cursor-not-allowed shadow flex items-center justify-center gap-2"
-      >
-        {importLoading ? (
-          <span className="flex items-center justify-center gap-2">
-            <Spinner size={16} />
-            Importing...
-          </span>
-        ) : (
-          <>
-            <Upload size={18} />
-            Import from Excel
-          </>
-        )}
-      </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".xlsx,.xls"
+          onChange={(e) => {
+            if (e.target.files[0]) {
+              handleImport(e.target.files[0]);
+              e.target.value = "";
+            }
+          }}
+          className="hidden"
+        />
 
-      <button
-        onClick={handleDownloadTemplate}
-        className="w-full text-center text-xs text-slate-400 dark:text-slate-500 hover:text-indigo-500 transition"
-      >
-        Download template
-      </button>
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={importLoading || !isOnline}
+          className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-green-700 dark:border-green-500 px-4 py-2.5 text-sm font-semibold text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/40 transition disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {importLoading ? (
+            <>
+              <Spinner size={16} />
+              Mengimpor...
+            </>
+          ) : (
+            <>
+              <Upload size={16} />
+              Impor Excel
+            </>
+          )}
+        </button>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 pt-0.5">
+        <span className="text-xs text-slate-500 dark:text-slate-400">
+          Format 3 sheet: Expense, Category, Income
+        </span>
+        <button
+          type="button"
+          onClick={handleDownloadTemplate}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-green-700 dark:text-green-400 hover:underline"
+        >
+          <FileSpreadsheet size={14} />
+          Unduh Template Excel
+        </button>
+      </div>
     </div>
   );
 }

@@ -38,12 +38,16 @@ export default function DeleteModal({
       <>
         <style>{`
           @keyframes popup {
-            0% { transform: scale(0.7); opacity: 0; }
+            0% { transform: scale(0.92); opacity: 0; }
             100% { transform: scale(1); opacity: 1; }
           }
-          .animate-popup { animation: popup 0.3s ease-out; }
+          .animate-popup { animation: popup 0.2s ease-out; }
 
-          .animate-popup-close { animation: popup-close 0.3s ease-in forwards; }
+          @keyframes popup-close {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0.92); opacity: 0; }
+          }
+          .animate-popup-close { animation: popup-close 0.2s ease-in forwards; }
 
           @keyframes fade-in {
             0% { opacity: 0; }
@@ -52,37 +56,39 @@ export default function DeleteModal({
           .animate-fade-in { animation: fade-in 0.2s ease-out; }
         `}</style>
 
-        <div onClick={handleBackdropClick} className={`fixed inset-0 z-50 flex ${isClosing ? "" : "animate-fade-in"} items-center justify-center bg-black/50`}>
+        <div onClick={handleBackdropClick} className={`fixed inset-0 z-50 flex ${isClosing ? "" : "animate-fade-in"} items-center justify-center bg-black/50 p-4`}>
 
-        <div ref={modalRef} role="dialog" aria-modal="true" tabIndex={-1} className={`${isClosing ? "animate-popup-close" : "animate-popup"} w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl outline-none`}>
+        <div ref={modalRef} role="dialog" aria-modal="true" tabIndex={-1} className={`${isClosing ? "animate-popup-close" : "animate-popup"} w-full max-w-md rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-6 shadow-xl outline-none`}>
 
-          <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-100">
-            Confirm Delete
+          <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
+            Konfirmasi Hapus
           </h2>
   
-          <p className="mt-3 text-slate-600 dark:text-slate-400">
-            Are you sure you want to delete this data?
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+            Apakah Anda yakin ingin menghapus data ini?
           </p>
   
           <div className="mt-6 flex justify-end gap-3">
   
             <button
+              type="button"
               onClick={() =>
                 setIsDeleteOpen(false)
               }
               disabled={submitting}
-              className="rounded-lg bg-slate-200 dark:bg-slate-600 dark:text-slate-200 px-4 py-2 hover:bg-slate-300 dark:hover:bg-slate-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-slate-200 dark:disabled:hover:bg-slate-600"
+              className="rounded-lg bg-slate-200 dark:bg-slate-700 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Cancel
+              Batal
             </button>
 
             <button
+              type="button"
               onClick={handleConfirm}
               disabled={submitting}
-              className="rounded-lg bg-red-500 px-4 py-2 text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-red-500 flex items-center gap-2"
+              className="flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-rose-600"
             >
               {submitting && <Spinner size={16} />}
-              {submitting ? "Deleting..." : "Delete"}
+              {submitting ? "Menghapus..." : "Hapus"}
             </button>
   
           </div>

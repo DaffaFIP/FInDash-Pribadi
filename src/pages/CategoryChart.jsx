@@ -11,6 +11,7 @@ import {
 } from "recharts";
 
 import { useFirestore } from "../context/FirestoreContext";
+import { formatCurrencyCompact } from "../utils/budget";
 import { todayWIB } from "../utils/time";
 
 export default function CategoryChart() {
@@ -257,60 +258,49 @@ export default function CategoryChart() {
   }, []);
 
   const currency = (value) => {
-    const num = Number(value);
-    if (num >= 1000) {
-      return Math.round(num / 1000) + "K";
-    }
-    return String(num);
+    return Math.round(Number(value || 0)).toLocaleString("id-ID");
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <style>{`
-        :root { --tooltip-bg: #fff; --tooltip-border: #e2e8f0; --tooltip-color: #1e293b; }
-        .dark { --tooltip-bg: #1e293b; --tooltip-border: #334155; --tooltip-color: #e2e8f0; }
-      `}</style>
+    <div className="h-full w-full">
       {error && (
-        <div className="rounded-2xl bg-red-50 dark:bg-red-900/20 p-4 text-center text-sm text-red-600 dark:text-red-400">
+        <div className="mb-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 p-4 text-center text-sm text-rose-600 dark:text-rose-400">
           {error}
         </div>
       )}
 
-      <div className="rounded-2xl bg-white dark:bg-slate-800 p-4 sm:p-6 shadow">
-        <h2 className="mb-4 text-xl font-semibold dark:text-slate-100">
-          Category Chart
+      <div className="flex h-full flex-col rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-4 sm:p-6">
+        <h2 className="mb-4 text-xl font-semibold text-slate-900 dark:text-slate-100">
+          Tren per Kategori
         </h2>
 
         {loading ? (
           <div className="space-y-4">
             <div className="flex gap-2">
-              <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
-              <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
-              <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
+              <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
+              <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
+              <div className="h-9 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
             </div>
-            <div className="h-[260px] sm:h-[350px] animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
-          </div>
-        ) : chartData.length === 0 ? (
-          <div className="flex h-full items-center justify-center py-20 text-sm text-slate-400 dark:text-slate-500">
-            No data available for selected filter
+            <div className="h-[260px] sm:h-[350px] animate-pulse rounded-lg bg-slate-200 dark:bg-[#1B2622]" />
           </div>
         ) : (
           <>
             <div className="mb-4 flex flex-wrap items-center gap-4">
-              <div className="flex w-full sm:w-fit rounded-lg bg-gray-100 dark:bg-slate-700 p-1">
+              <div className="flex w-full sm:w-fit rounded-lg bg-slate-100 dark:bg-[#1B2622] p-1">
                 {[
-                  { value: "thisMonth", label: "Month" },
-                  { value: "7days", label: "7 Days" },
-                  { value: "30days", label: "30 Days" },
-                  { value: "all", label: "All" },
+                  { value: "thisMonth", label: "Bulan Ini" },
+                  { value: "7days", label: "7 Hari" },
+                  { value: "30days", label: "30 Hari" },
+                  { value: "all", label: "Semua" },
                 ].map((opt) => (
                   <button
+                    type="button"
                     key={opt.value}
                     onClick={() => setFilter(opt.value)}
-                    className={`flex-1 whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium transition ${
+                    className={`flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-xs sm:text-sm font-medium transition ${
                       filter === opt.value
-                        ? "bg-indigo-500 text-white shadow-sm"
-                        : "text-gray-600 dark:text-slate-300"
+                        ? "bg-green-700 text-white shadow-sm"
+                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                     }`}
                   >
                     {opt.label}
@@ -319,75 +309,89 @@ export default function CategoryChart() {
               </div>
             </div>
 
-            <div className="h-[260px] w-full sm:h-[350px] min-h-[260px] min-w-0">
-              {mounted && (
-              <ResponsiveContainer
-                width="100%"
-                height="100%"
-                minWidth={0}
-                minHeight={260}
-                initialDimension={{ width: 300, height: 260 }}
-              >
-                <LineChart
-                  data={chartData}
-                  margin={{ top: 5, right: 20, left: 20, bottom: 5 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" />
-                  <YAxis />
-                  <Tooltip
-                    formatter={(value, name) => `${name}: ${currency(value)}`}
-                    contentStyle={{
-                      backgroundColor: "var(--tooltip-bg)",
-                      borderColor: "var(--tooltip-border)",
-                      color: "var(--tooltip-color)",
-                    }}
-                  />
-                  {allCategories.map((cat) => (
-                    <Line
-                      key={cat}
-                      type="monotone"
-                      dataKey={cat}
-                      stroke={getColor(cat)}
-                      strokeWidth={2}
-                      name={cat}
-                      connectNulls
-                      hide={!visibleCategories[cat]}
-                    />
-                  ))}
-                </LineChart>
-              </ResponsiveContainer>
-              )}
-            </div>
-
-            <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 pt-4">
-              {allCategories.map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() =>
-                    setHiddenCategories((prev) => ({
-                      ...prev,
-                      [cat]: !prev[cat],
-                    }))
-                  }
-                  className={`text-center transition ${
-                    visibleCategories[cat] !== false
-                      ? "opacity-100"
-                      : "opacity-40"
-                  }`}
-                >
-                  <p
-                    className="text-sm font-medium"
-                    style={{ color: getColor(cat) }}
+            {chartData.length === 0 ? (
+              <div className="flex flex-1 items-center justify-center py-20 text-sm text-slate-500 dark:text-slate-400">
+                Belum ada data untuk rentang waktu yang dipilih.
+              </div>
+            ) : (
+              <>
+                <div className="h-[260px] w-full sm:h-[350px] min-h-[260px] min-w-0">
+                  {mounted && (
+                  <ResponsiveContainer
+                    width="100%"
+                    height="100%"
+                    minWidth={0}
+                    minHeight={260}
+                    initialDimension={{ width: 300, height: 260 }}
                   >
-                    {cat}
-                  </p>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500">
-                    avg {currency(categoryAverages[cat] || 0)}
-                  </p>
-                </button>
-              ))}
-            </div>
+                    <LineChart
+                      data={chartData}
+                      margin={{ top: 8, right: 16, left: 4, bottom: 4 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.3} />
+                      <XAxis dataKey="date" tick={{ fontSize: 12 }} />
+                      <YAxis
+                        tickFormatter={formatCurrencyCompact}
+                        tick={{ fontSize: 12 }}
+                        width={56}
+                      />
+                      <Tooltip
+                        formatter={(value, name) => [`Rp ${currency(value)}`, name]}
+                        contentStyle={{
+                          backgroundColor: "var(--tooltip-bg)",
+                          borderColor: "var(--tooltip-border)",
+                          color: "var(--tooltip-color)",
+                          borderRadius: "0.75rem",
+                        }}
+                      />
+                      {allCategories.map((cat) => (
+                        <Line
+                          key={cat}
+                          type="monotone"
+                          dataKey={cat}
+                          stroke={getColor(cat)}
+                          strokeWidth={2}
+                          name={cat}
+                          connectNulls
+                          hide={!visibleCategories[cat]}
+                        />
+                      ))}
+                    </LineChart>
+                  </ResponsiveContainer>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 pt-4">
+                  {allCategories.map((cat) => (
+                    <button
+                      type="button"
+                      key={cat}
+                      onClick={() =>
+                        setHiddenCategories((prev) => ({
+                          ...prev,
+                          [cat]: !prev[cat],
+                        }))
+                      }
+                      className={`text-center transition ${
+                        visibleCategories[cat] !== false
+                          ? "opacity-100"
+                          : "opacity-40"
+                      }`}
+                    >
+                      <p
+                        className="text-sm font-medium"
+                        style={{ color: getColor(cat) }}
+                      >
+                        {cat}
+                      </p>
+                      <p className="font-mono text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
+                        rata-rata {formatCurrencyCompact(categoryAverages[cat] || 0)}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </>
         )}
       </div>

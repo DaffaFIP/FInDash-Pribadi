@@ -37,4 +37,19 @@ function getPendingCount() {
   ).length;
 }
 
-export { getQueue, addToQueue, removeFromQueue, updateQueueItem, getPendingCount };
+function clearQueue() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export {
+  getQueue,
+  addToQueue,
+  removeFromQueue,
+  updateQueueItem,
+  getPendingCount,
+  clearQueue,
+};

@@ -10,6 +10,7 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  writeBatch,
   doc,
   enableNetwork,
   disableNetwork,
@@ -21,7 +22,19 @@ import {
   removeFromQueue,
   updateQueueItem,
   getPendingCount,
+  clearQueue,
 } from "./OfflineQueue";
+
+const BATCH_LIMIT = 450;
+
+async function commitChunkedBatch(ops) {
+  for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
+    const chunk = ops.slice(i, i + BATCH_LIMIT);
+    const batch = writeBatch(db);
+    chunk.forEach((op) => op(batch));
+    await batch.commit();
+  }
+}
 
 const FirestoreCtx = createContext(null);
 
@@ -421,6 +434,68 @@ export function FirestoreProvider({ user, children }) {
     [isOnline, clientId]
   );
 
+  const deleteCategory = useCallback(
+    async (id) => {
+      if (isOnline) {
+        await deleteDoc(doc(db, "mastercategory", id));
+      } else {
+        addToQueue({
+          id: clientId(),
+          type: "delete",
+          collection: "mastercategory",
+          data: {},
+          docId: id,
+          createdAt: Date.now(),
+          status: "pending",
+          retryCount: 0,
+        });
+        setCatState((prev) => ({
+          ...prev,
+          data: prev.data.filter((item) => item.id !== id),
+        }));
+      }
+      setPendingWrites(getPendingCount());
+    },
+    [isOnline, clientId]
+  );
+
+  const deleteAllUserData = useCallback(async () => {
+    if (!user) {
+      throw new Error("Anda harus masuk terlebih dahulu untuk menghapus data.");
+    }
+    if (!isOnline) {
+      throw new Error(
+        "Tidak dapat menghapus seluruh data saat offline. Hubungkan ke internet terlebih dahulu."
+      );
+    }
+
+    const [expSnap, incSnap, catSnap] = await Promise.all([
+      getDocs(query(collection(db, "expense"), where("uid", "==", user.uid))),
+      getDocs(query(collection(db, "income"), where("uid", "==", user.uid))),
+      getDocs(
+        query(collection(db, "mastercategory"), where("uid", "==", user.uid))
+      ),
+    ]);
+
+    const deleteOps = [expSnap, incSnap, catSnap].flatMap((snap) =>
+      snap.docs.map((d) => (batch) => batch.delete(d.ref))
+    );
+
+    await commitChunkedBatch(deleteOps);
+
+    clearQueue();
+    setPendingWrites(0);
+    setExpenseState((prev) => ({ ...prev, data: [] }));
+    setIncomeState((prev) => ({ ...prev, data: [] }));
+    setCatState((prev) => ({ ...prev, data: [] }));
+
+    return {
+      expense: expSnap.size,
+      income: incSnap.size,
+      mastercategory: catSnap.size,
+    };
+  }, [isOnline, user]);
+
   const value = {
     expense: expenseState,
     income: incomeState,
@@ -435,6 +510,8 @@ export function FirestoreProvider({ user, children }) {
     deleteIncome,
     addCategory,
     updateCategory,
+    deleteCategory,
+    deleteAllUserData,
   };
 
   return (

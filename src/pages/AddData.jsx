@@ -2,16 +2,11 @@ import { useRef, useState } from "react";
 import { useFirestore } from "../context/FirestoreContext";
 import SuccessModal from "./SuccessModal";
 import Spinner from "../components/Spinner";
-import { todayWIB } from "../utils/time";
+import CategoryBudgetHint from "../components/CategoryBudgetHint";
+import { todayWIB, toLocalDateInputValue } from "../utils/time";
 
 export default function AddTransaction() {
-
-  const today = (() => {
-    const d = todayWIB();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${d.getFullYear()}-${m}-${day}`;
-  })();
+  const today = toLocalDateInputValue(todayWIB());
 
   const [type, setType] = useState("expense");
 
@@ -21,7 +16,6 @@ export default function AddTransaction() {
     amount: "",
     Date: today,
   });
-
 
   const formatAmount = (value) => {
     const digits = value.replace(/\D/g, "");
@@ -50,12 +44,16 @@ export default function AddTransaction() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submittingRef.current) return;
+    if (!form.amount || Number(form.amount) <= 0) {
+      setErrorMsg("Mohon masukkan nominal yang valid.");
+      return;
+    }
     submittingRef.current = true;
     setSubmitting(true);
     setErrorMsg("");
     try {
       const data = {
-        title: form.title,
+        title: form.title.trim(),
         amount: Number(form.amount),
         Date: form.Date,
       };
@@ -68,7 +66,7 @@ export default function AddTransaction() {
       setShowSuccess(true);
       setForm({ title: "", category: "", amount: "", Date: today });
     } catch {
-      setErrorMsg("Failed to save transaction. Please try again.");
+      setErrorMsg("Gagal menyimpan transaksi. Silakan coba lagi.");
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -76,28 +74,27 @@ export default function AddTransaction() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-900 p-4 pb-24 sm:p-6 md:pb-6">
-      <div className="mx-auto max-w-xl rounded-2xl bg-white dark:bg-slate-800 p-5 sm:p-6 shadow">
-
-        <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <h1 className="text-2xl font-bold dark:text-slate-100">
+    <div className="px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-xl rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-5 sm:p-6">
+        <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
             Tambah Transaksi
           </h1>
 
-          <div className="flex w-full sm:w-fit rounded-lg bg-gray-100 dark:bg-slate-700 p-1">
+          <div className="flex w-full sm:w-fit rounded-xl bg-slate-100 dark:bg-[#0C1210] p-1">
             <button
               type="button"
               onClick={() => {
                 setType("expense");
                 setForm({ ...form, category: "" });
               }}
-              className={`flex-1 rounded-md px-4 py-2.5 sm:py-2 text-sm font-medium transition ${
+              className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
                 type === "expense"
-                  ? "bg-red-500 text-white shadow-sm"
-                  : "text-gray-600 dark:text-slate-300"
+                  ? "bg-rose-600 text-white shadow-xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100"
               }`}
             >
-              Expense
+              Pengeluaran
             </button>
 
             <button
@@ -106,60 +103,66 @@ export default function AddTransaction() {
                 setType("income");
                 setForm({ ...form, category: "" });
               }}
-              className={`flex-1 rounded-md px-4 py-2.5 sm:py-2 text-sm font-medium transition ${
+              className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
                 type === "income"
-                  ? "bg-green-500 text-white shadow-sm"
-                  : "text-gray-600 dark:text-slate-300"
+                  ? "bg-teal-600 text-white shadow-xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100"
               }`}
             >
-              Income
+              Pemasukan
             </button>
           </div>
         </div>
 
         {errorMsg && (
-          <div className="mb-4 rounded-lg bg-red-50 dark:bg-red-900/20 p-3 text-sm text-red-600 dark:text-red-400">
+          <div className="mb-4 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 p-3 text-sm text-rose-700 dark:text-rose-400">
             {errorMsg}
           </div>
         )}
 
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4"
-        >
-
-          {/* TITLE */}
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Judul */}
           <div>
-            <label className="mb-1 block dark:text-slate-300">
-              Title
+            <label
+              htmlFor="add-tx-title"
+              className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >
+              Judul
             </label>
-
             <input
+              id="add-tx-title"
               type="text"
               name="title"
               value={form.title}
               onChange={handleChange}
-              className="w-full rounded-lg border dark:border-slate-600 p-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none dark:bg-slate-700 dark:text-slate-200"
+              placeholder="cth: Makan Siang"
+              className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] p-3 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/30 transition"
               required
             />
           </div>
 
           {type === "expense" && (
             <div>
-              <label className="mb-1 block text-sm font-medium dark:text-slate-300">
-                Category
+              <label
+                htmlFor="add-tx-category"
+                className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
+                Kategori
               </label>
 
               <select
+                id="add-tx-category"
                 name="category"
                 value={form.category}
                 onChange={handleChange}
-                className="w-full rounded-lg border dark:border-slate-600 p-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none dark:bg-slate-700 dark:text-slate-200"
+                className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] p-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/30 transition"
                 required
               >
-                <option value="">-- Select Category --</option>
+                <option value="">-- Pilih Kategori --</option>
                 {catLoading ? (
-                  <option value="" disabled>Memuat...</option>
+                  <option value="" disabled>
+                    Memuat...
+                  </option>
                 ) : (
                   categories.map((cat) => (
                     <option key={cat.id} value={cat.name}>
@@ -168,38 +171,56 @@ export default function AddTransaction() {
                   ))
                 )}
               </select>
+
+              <CategoryBudgetHint
+                categoryName={form.category}
+                amount={form.amount}
+                dateValue={form.Date}
+              />
             </div>
           )}
 
-          {/* AMOUNT */}
+          {/* Nominal */}
           <div>
-            <label className="mb-1 block dark:text-slate-300">
-              Amount
+            <label
+              htmlFor="add-tx-amount"
+              className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >
+              Nominal
             </label>
-
-            <input
-              type="text"
-              inputMode="numeric"
-              name="amount"
-              value={formatAmount(form.amount)}
-              onChange={handleChange}
-              className="w-full rounded-lg border dark:border-slate-600 p-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none dark:bg-slate-700 dark:text-slate-200"
-              required
-            />
+            <div className="flex items-center rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] px-3 focus-within:border-green-700 focus-within:ring-2 focus-within:ring-green-600/30 transition">
+              <span className="mr-2 text-sm font-semibold text-slate-400 dark:text-slate-500">
+                Rp
+              </span>
+              <input
+                id="add-tx-amount"
+                type="text"
+                inputMode="numeric"
+                name="amount"
+                value={formatAmount(form.amount)}
+                onChange={handleChange}
+                placeholder="0"
+                className="w-full bg-transparent py-3 font-mono text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none tabular-nums"
+                required
+              />
+            </div>
           </div>
 
-          {/* DATE */}
+          {/* Tanggal */}
           <div>
-            <label className="mb-1 block dark:text-slate-300">
-              Date
+            <label
+              htmlFor="add-tx-date"
+              className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >
+              Tanggal
             </label>
-
             <input
+              id="add-tx-date"
               type="date"
               name="Date"
               value={form.Date}
               onChange={handleChange}
-              className="w-full rounded-lg border dark:border-slate-600 p-3 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none dark:bg-slate-700 dark:text-slate-200"
+              className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] p-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/30 transition"
               required
             />
           </div>
@@ -207,22 +228,19 @@ export default function AddTransaction() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-xl bg-indigo-600 py-3.5 text-base font-medium text-white shadow-lg shadow-indigo-600/30 hover:bg-indigo-700 transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:py-3 sm:text-sm sm:font-normal sm:shadow-none flex items-center justify-center gap-2"
+            className="w-full rounded-xl bg-green-700 py-3.5 text-base font-semibold text-white hover:bg-green-800 transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:py-3 sm:text-sm flex items-center justify-center gap-2"
           >
             {submitting && <Spinner size={16} />}
-            {submitting ? "Saving..." : "Save"}
+            {submitting ? "Menyimpan..." : "Simpan"}
           </button>
-
         </form>
       </div>
 
       <SuccessModal
         isOpen={showSuccess}
         onClose={() => setShowSuccess(false)}
-        message="Transaction added successfully"
+        message="Transaksi berhasil ditambahkan"
       />
-
     </div>
-
   );
 }
