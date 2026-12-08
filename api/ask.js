@@ -38,8 +38,7 @@ function streamResponse(reader, decoder, sendEvent) {
                     for (const line of lines) {
                         const trimmed = line.trim();
                         if (!trimmed || !trimmed.startsWith("data: ")) continue;
-                        const payload = trimmed.slice(6);
-                        if (payload === "[DONE]") {
+                        const payload = trimmed.slice(6);                        if (payload === "[DONE]") {
                             resolve(result());
                             return;
                         }
@@ -47,8 +46,14 @@ function streamResponse(reader, decoder, sendEvent) {
                             const parsed = JSON.parse(payload);
                             const delta = parsed.choices?.[0]?.delta || {};
                             for (const part of delta.tool_calls || []) {
-                                const { index, function: fn, ...rest } = part;
-                                if (!Number.isInteger(index) || index < 0) continue;
+                                const { index: rawIndex, function: fn, ...rest } = part;
+                                // Gemini's OpenAI-compat stream omits `index` and sends each call
+                                // whole (with an id): treat an id-bearing part as a new call, else
+                                // continue the last one.
+                                const index = Number.isInteger(rawIndex)
+                                    ? rawIndex
+                                    : (part.id || !calls.length ? calls.length : calls.length - 1);
+                                if (index < 0) continue;
                                 const call = calls[index] ||= { function: { arguments: "" } };
                                 mergeObjects(call, rest);
                                 if (fn) {

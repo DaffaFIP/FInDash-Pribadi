@@ -110,6 +110,10 @@ Gunakan tool untuk memperoleh rincian transaksi, ringkasan, atau limit kategori 
         throw new Error(errData.error || `HTTP ${res.status}`);
       }
 
+      if (!(res.headers.get("content-type") || "").includes("text/event-stream")) {
+        throw new Error("Endpoint AI (/api/ask) tidak tersedia atau tidak merespons dengan benar.");
+      }
+
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
@@ -187,7 +191,7 @@ Gunakan tool untuk memperoleh rincian transaksi, ringkasan, atau limit kategori 
       }
       if (!completed) throw new Error("Batas pencarian data tercapai.");
 
-      if (!finalAnswer) finalAnswer = "";
+      if (!finalAnswer && !localReasoning) finalAnswer = "Maaf, AI tidak mengembalikan jawaban. Coba lagi.";
 
       const isReasoningOnly = !!(
         localReasoning &&
