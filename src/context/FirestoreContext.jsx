@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import { createContext, useContext, useEffect, useState, useCallback } from "react";
 /* eslint-disable react-refresh/only-export-components */
 import {
   collection,
@@ -6,7 +6,6 @@ import {
   query,
   where,
   getDocs,
-  addDoc,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -16,14 +15,7 @@ import {
   disableNetwork,
 } from "firebase/firestore";
 import { db } from "../firebase";
-import {
-  addToQueue,
-  getQueue,
-  removeFromQueue,
-  updateQueueItem,
-  getPendingCount,
-  clearQueue,
-} from "./OfflineQueue";
+
 
 const BATCH_LIMIT = 450;
 
@@ -51,13 +43,15 @@ export function FirestoreProvider({ user, children }) {
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== "undefined" ? navigator.onLine : true
   );
-  const [pendingWrites, setPendingWrites] = useState(getPendingCount());
-  const syncingRef = useRef(false);
-
-  const clientId = useCallback(
-    () => `client_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
-    []
+  const [writeError, setWriteError] = useState(null);
+  const pendingWrites = [expenseState, incomeState, catState].reduce(
+    (count, state) => count + state.data.filter((item) => item._pending).length,
+    0
   );
+  const reportError = useCallback((error) => {
+    console.warn("Firestore write failed:", error);
+    setWriteError(error);
+  }, []);
 
   const sortByDateDesc = (items) =>
     [...items].sort((a, b) => {
@@ -78,42 +72,22 @@ export function FirestoreProvider({ user, children }) {
     collections.forEach(({ name, setter }) => {
       const q = query(collection(db, name), where("uid", "==", user.uid));
 
-      getDocs(q)
-        .then((snap) => {
-          const data = snap.docs.map((d) => ({
-            id: d.id,
-            ...d.data(),
-            Date: d.data().Date?.toDate
-              ? d.data().Date.toDate()
-              : d.data().Date,
-          }));
-          setter({
-            data: name === "mastercategory" ? data : sortByDateDesc(data),
-            loading: false,
-            fromCache: snap.metadata.fromCache,
-            error: null,
-          });
-        })
-        .catch((err) => {
-          console.warn("Cache read failed for", name, err);
-          setter((prev) => ({
-            ...prev,
-            loading: false,
-            fromCache: true,
-            error: "Failed to load cached data",
-          }));
-        });
-
+      // Cukup satu listener: snapshot pertama langsung datang dari cache
+      // IndexedDB (gratis), lalu diperbarui dari server. getDocs() terpisah
+      // sebelumnya membuat setiap dokumen ditagih 2x setiap kali app dibuka.
       const unsub = onSnapshot(
         q,
+        { includeMetadataChanges: true },
         (snap) => {
-          const data = snap.docs.map((d) => ({
-            id: d.id,
-            ...d.data(),
-            Date: d.data().Date?.toDate
-              ? d.data().Date.toDate()
-              : d.data().Date,
-          }));
+          const data = snap.docs.map((d) => {
+            const raw = d.data();
+            return {
+              id: d.id,
+              ...raw,
+              Date: raw.Date?.toDate ? raw.Date.toDate() : raw.Date,
+              _pending: d.metadata.hasPendingWrites,
+            };
+          });
           setter({
             data: name === "mastercategory" ? data : sortByDateDesc(data),
             loading: false,
@@ -123,7 +97,11 @@ export function FirestoreProvider({ user, children }) {
         },
         (err) => {
           console.warn("Listener error for", name, err);
-          setter((prev) => ({ ...prev, error: "Failed to load data" }));
+          setter((prev) => ({
+            ...prev,
+            loading: false,
+            error: "Failed to load data",
+          }));
         }
       );
       unsubs.push(unsub);
@@ -151,313 +129,81 @@ export function FirestoreProvider({ user, children }) {
   }, []);
 
   useEffect(() => {
-    if (!isOnline || !user || syncingRef.current) return;
-    const queueItems = getQueue().filter(
-      (i) => i.status === "pending" || i.status === "syncing"
-    );
-    if (queueItems.length === 0) return;
-
-    syncingRef.current = true;
-    let cancelled = false;
-
-    (async () => {
-      for (const item of queueItems) {
-        if (cancelled) break;
-        updateQueueItem(item.id, { status: "syncing" });
-        try {
-          if (item.type === "add") {
-            await setDoc(doc(db, item.collection, item.docId), {
-              ...item.data,
-              uid: user.uid,
-              Date: new Date(item.data.Date),
-            });
-          } else if (item.type === "update" && item.docId) {
-            await updateDoc(doc(db, item.collection, item.docId), item.data);
-          } else if (item.type === "delete" && item.docId) {
-            await deleteDoc(doc(db, item.collection, item.docId));
-          }
-          removeFromQueue(item.id);
-        } catch (err) {
-          console.warn("Queue item failed:", item.id, err);
-          const nextRetry = (item.retryCount || 0) + 1;
-          if (nextRetry <= 3) {
-            updateQueueItem(item.id, {
-              status: "pending",
-              retryCount: nextRetry,
-            });
-          } else {
-            updateQueueItem(item.id, { status: "failed" });
-          }
+    if (!user) return;
+    try {
+      const key = "findash_offline_queue";
+      const items = JSON.parse(localStorage.getItem(key) || "[]");
+      for (const item of items) {
+        if (!["pending", "syncing", "failed"].includes(item.status)) continue;
+        const ref = doc(db, item.collection, item.docId);
+        const data = { ...item.data };
+        if (item.collection !== "mastercategory" && data.Date != null) {
+          data.Date = new Date(data.Date);
+        }
+        if (item.type === "add") {
+          setDoc(ref, { ...data, uid: user.uid }).catch((error) =>
+            console.warn("Legacy queue item failed:", item.id, error)
+          );
+        } else if (item.type === "update") {
+          updateDoc(ref, data).catch((error) =>
+            console.warn("Legacy queue item failed:", item.id, error)
+          );
+        } else if (item.type === "delete") {
+          deleteDoc(ref).catch((error) =>
+            console.warn("Legacy queue item failed:", item.id, error)
+          );
         }
       }
-      syncingRef.current = false;
-      if (!cancelled) setPendingWrites(getPendingCount());
-    })();
+      localStorage.removeItem(key);
+    } catch (error) {
+      console.warn("Legacy queue migration failed:", error);
+    }
+  }, [user]);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [isOnline, user]);
+  const addExpense = useCallback(async (data) => {
+    const ref = doc(collection(db, "expense"));
+    setDoc(ref, { ...data, uid: user.uid, Date: new Date(data.Date) }).catch(reportError);
+  }, [user, reportError]);
 
-  const addExpense = useCallback(
-    async (data) => {
-      if (isOnline) {
-        await addDoc(collection(db, "expense"), {
-          ...data,
-          uid: user.uid,
-          Date: new Date(data.Date),
-        });
-      } else {
-        const id = doc(collection(db, "expense")).id;
-        addToQueue({
-          id: clientId(),
-          type: "add",
-          collection: "expense",
-          data,
-          docId: id,
-          createdAt: Date.now(),
-          status: "pending",
-          retryCount: 0,
-        });
-        setExpenseState((prev) => ({
-          ...prev,
-          data: sortByDateDesc([
-            ...prev.data,
-            { id, ...data, Date: new Date(data.Date), _pending: true },
-          ]),
-        }));
-      }
-      setPendingWrites(getPendingCount());
-    },
-    [isOnline, user, clientId]
-  );
+  const updateExpense = useCallback(async (id, data) => {
+    const docData = { ...data, Date: new Date(data.Date) };
+    delete docData.id;
+    updateDoc(doc(db, "expense", id), docData).catch(reportError);
+  }, [reportError]);
 
-  const updateExpense = useCallback(
-    async (id, data) => {
-      const docData = { ...data, Date: new Date(data.Date) };
-      delete docData.id;
-      if (isOnline) {
-        await updateDoc(doc(db, "expense", id), docData);
-      } else {
-        addToQueue({
-          id: clientId(),
-          type: "update",
-          collection: "expense",
-          data: docData,
-          docId: id,
-          createdAt: Date.now(),
-          status: "pending",
-          retryCount: 0,
-        });
-        setExpenseState((prev) => ({
-          ...prev,
-          data: prev.data.map((item) =>
-            item.id === id ? { ...item, ...data, _pending: true } : item
-          ),
-        }));
-      }
-      setPendingWrites(getPendingCount());
-    },
-    [isOnline, clientId]
-  );
+  const deleteExpense = useCallback(async (id) => {
+    deleteDoc(doc(db, "expense", id)).catch(reportError);
+  }, [reportError]);
 
-  const deleteExpense = useCallback(
-    async (id) => {
-      if (isOnline) {
-        await deleteDoc(doc(db, "expense", id));
-      } else {
-        addToQueue({
-          id: clientId(),
-          type: "delete",
-          collection: "expense",
-          data: {},
-          docId: id,
-          createdAt: Date.now(),
-          status: "pending",
-          retryCount: 0,
-        });
-        setExpenseState((prev) => ({
-          ...prev,
-          data: prev.data.filter((item) => item.id !== id),
-        }));
-      }
-      setPendingWrites(getPendingCount());
-    },
-    [isOnline, clientId]
-  );
+  const addIncome = useCallback(async (data) => {
+    const ref = doc(collection(db, "income"));
+    setDoc(ref, { ...data, uid: user.uid, Date: new Date(data.Date) }).catch(reportError);
+  }, [user, reportError]);
 
-  const addIncome = useCallback(
-    async (data) => {
-      if (isOnline) {
-        await addDoc(collection(db, "income"), {
-          ...data,
-          uid: user.uid,
-          Date: new Date(data.Date),
-        });
-      } else {
-        const id = doc(collection(db, "income")).id;
-        addToQueue({
-          id: clientId(),
-          type: "add",
-          collection: "income",
-          data,
-          docId: id,
-          createdAt: Date.now(),
-          status: "pending",
-          retryCount: 0,
-        });
-        setIncomeState((prev) => ({
-          ...prev,
-          data: sortByDateDesc([
-            ...prev.data,
-            { id, ...data, Date: new Date(data.Date), _pending: true },
-          ]),
-        }));
-      }
-      setPendingWrites(getPendingCount());
-    },
-    [isOnline, user, clientId]
-  );
+  const updateIncome = useCallback(async (id, data) => {
+    const docData = { ...data, Date: new Date(data.Date) };
+    delete docData.id;
+    updateDoc(doc(db, "income", id), docData).catch(reportError);
+  }, [reportError]);
 
-  const updateIncome = useCallback(
-    async (id, data) => {
-      const docData = { ...data, Date: new Date(data.Date) };
-      delete docData.id;
-      if (isOnline) {
-        await updateDoc(doc(db, "income", id), docData);
-      } else {
-        addToQueue({
-          id: clientId(),
-          type: "update",
-          collection: "income",
-          data: docData,
-          docId: id,
-          createdAt: Date.now(),
-          status: "pending",
-          retryCount: 0,
-        });
-        setIncomeState((prev) => ({
-          ...prev,
-          data: prev.data.map((item) =>
-            item.id === id ? { ...item, ...data, _pending: true } : item
-          ),
-        }));
-      }
-      setPendingWrites(getPendingCount());
-    },
-    [isOnline, clientId]
-  );
+  const deleteIncome = useCallback(async (id) => {
+    deleteDoc(doc(db, "income", id)).catch(reportError);
+  }, [reportError]);
 
-  const deleteIncome = useCallback(
-    async (id) => {
-      if (isOnline) {
-        await deleteDoc(doc(db, "income", id));
-      } else {
-        addToQueue({
-          id: clientId(),
-          type: "delete",
-          collection: "income",
-          data: {},
-          docId: id,
-          createdAt: Date.now(),
-          status: "pending",
-          retryCount: 0,
-        });
-        setIncomeState((prev) => ({
-          ...prev,
-          data: prev.data.filter((item) => item.id !== id),
-        }));
-      }
-      setPendingWrites(getPendingCount());
-    },
-    [isOnline, clientId]
-  );
+  const addCategory = useCallback(async (data) => {
+    const ref = doc(collection(db, "mastercategory"));
+    setDoc(ref, { ...data, uid: user.uid }).catch(reportError);
+  }, [user, reportError]);
 
-  const addCategory = useCallback(
-    async (data) => {
-      if (isOnline) {
-        await addDoc(collection(db, "mastercategory"), {
-          ...data,
-          uid: user.uid,
-        });
-      } else {
-        const id = doc(collection(db, "mastercategory")).id;
-        addToQueue({
-          id: clientId(),
-          type: "add",
-          collection: "mastercategory",
-          data: { ...data, uid: user.uid },
-          docId: id,
-          createdAt: Date.now(),
-          status: "pending",
-          retryCount: 0,
-        });
-        setCatState((prev) => ({
-          ...prev,
-          data: [
-            ...prev.data,
-            { id, ...data, uid: user.uid, _pending: true },
-          ],
-        }));
-      }
-      setPendingWrites(getPendingCount());
-    },
-    [isOnline, user, clientId]
-  );
+  const updateCategory = useCallback(async (id, data) => {
+    const docData = { ...data };
+    delete docData.id;
+    updateDoc(doc(db, "mastercategory", id), docData).catch(reportError);
+  }, [reportError]);
 
-  const updateCategory = useCallback(
-    async (id, data) => {
-      const docData = { ...data };
-      delete docData.id;
-      if (isOnline) {
-        await updateDoc(doc(db, "mastercategory", id), docData);
-      } else {
-        addToQueue({
-          id: clientId(),
-          type: "update",
-          collection: "mastercategory",
-          data: docData,
-          docId: id,
-          createdAt: Date.now(),
-          status: "pending",
-          retryCount: 0,
-        });
-        setCatState((prev) => ({
-          ...prev,
-          data: prev.data.map((item) =>
-            item.id === id ? { ...item, ...data, _pending: true } : item
-          ),
-        }));
-      }
-      setPendingWrites(getPendingCount());
-    },
-    [isOnline, clientId]
-  );
-
-  const deleteCategory = useCallback(
-    async (id) => {
-      if (isOnline) {
-        await deleteDoc(doc(db, "mastercategory", id));
-      } else {
-        addToQueue({
-          id: clientId(),
-          type: "delete",
-          collection: "mastercategory",
-          data: {},
-          docId: id,
-          createdAt: Date.now(),
-          status: "pending",
-          retryCount: 0,
-        });
-        setCatState((prev) => ({
-          ...prev,
-          data: prev.data.filter((item) => item.id !== id),
-        }));
-      }
-      setPendingWrites(getPendingCount());
-    },
-    [isOnline, clientId]
-  );
+  const deleteCategory = useCallback(async (id) => {
+    deleteDoc(doc(db, "mastercategory", id)).catch(reportError);
+  }, [reportError]);
 
   const deleteAllUserData = useCallback(async () => {
     if (!user) {
@@ -483,12 +229,6 @@ export function FirestoreProvider({ user, children }) {
 
     await commitChunkedBatch(deleteOps);
 
-    clearQueue();
-    setPendingWrites(0);
-    setExpenseState((prev) => ({ ...prev, data: [] }));
-    setIncomeState((prev) => ({ ...prev, data: [] }));
-    setCatState((prev) => ({ ...prev, data: [] }));
-
     return {
       expense: expSnap.size,
       income: incSnap.size,
@@ -502,6 +242,7 @@ export function FirestoreProvider({ user, children }) {
     mastercategory: catState,
     isOnline,
     pendingWrites,
+    writeError,
     addExpense,
     updateExpense,
     deleteExpense,

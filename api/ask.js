@@ -1,8 +1,29 @@
+const dateProperties = {
+    start_date: { type: "string", description: "Tanggal awal YYYY-MM-DD, inklusif" },
+    end_date: { type: "string", description: "Tanggal akhir YYYY-MM-DD, inklusif" },
+};
+const TOOLS = [
+    { type: "function", function: { name: "get_summary", description: "Ringkasan pemasukan dan pengeluaran", parameters: { type: "object", properties: { ...dateProperties, group_by: { type: "string", enum: ["category", "month", "type"] } }, required: ["group_by"] } } },
+    { type: "function", function: { name: "list_transactions", description: "Cari daftar transaksi", parameters: { type: "object", properties: { ...dateProperties, type: { type: "string", enum: ["expense", "income"] }, category: { type: "string" }, search: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 50 }, sort: { type: "string", enum: ["date", "amount"] } } } } },
+    { type: "function", function: { name: "get_category_budgets", description: "Limit dan pengeluaran kategori per bulan", parameters: { type: "object", properties: { month: { type: "string", description: "Bulan YYYY-MM" } }, required: ["month"] } } },
+];
+
+function mergeObjects(target, source) {
+    for (const [key, value] of Object.entries(source)) {
+        if (value && typeof value === "object" && !Array.isArray(value)) {
+            target[key] = mergeObjects(target[key] && typeof target[key] === "object" ? target[key] : {}, value);
+        } else target[key] = value;
+    }
+    return target;
+}
+
 function streamResponse(reader, decoder, sendEvent) {
     return new Promise((resolve, reject) => {
         let buffer = "";
         let fullContent = "";
         let fullReasoning = "";
+        const calls = [];
+        const result = () => ({ content: fullContent, reasoning: fullReasoning, calls: calls.filter(Boolean) });
 
         const pump = async () => {
             try {
@@ -19,12 +40,23 @@ function streamResponse(reader, decoder, sendEvent) {
                         if (!trimmed || !trimmed.startsWith("data: ")) continue;
                         const payload = trimmed.slice(6);
                         if (payload === "[DONE]") {
-                            resolve({ content: fullContent, reasoning: fullReasoning });
+                            resolve(result());
                             return;
                         }
                         try {
                             const parsed = JSON.parse(payload);
                             const delta = parsed.choices?.[0]?.delta || {};
+                            for (const part of delta.tool_calls || []) {
+                                const { index, function: fn, ...rest } = part;
+                                if (!Number.isInteger(index) || index < 0) continue;
+                                const call = calls[index] ||= { function: { arguments: "" } };
+                                mergeObjects(call, rest);
+                                if (fn) {
+                                    const { arguments: args, ...other } = fn;
+                                    mergeObjects(call.function, other);
+                                    if (typeof args === "string") call.function.arguments += args;
+                                }
+                            }
                             if (delta.reasoning || delta.reasoning_content) {
                                 const t = delta.reasoning || delta.reasoning_content;
                                 fullReasoning += t;
@@ -38,7 +70,7 @@ function streamResponse(reader, decoder, sendEvent) {
                     }
                 }
 
-                if (fullContent || fullReasoning) resolve({ content: fullContent, reasoning: fullReasoning });
+                if (fullContent || fullReasoning || calls.length) resolve(result());
                 else reject(new Error("No content received"));
             } catch (err) {
                 reject(err);
@@ -49,20 +81,50 @@ function streamResponse(reader, decoder, sendEvent) {
     });
 }
 
-module.exports = async function handler(req, res) {
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+// Verifikasi Firebase ID token lewat Identity Toolkit REST API (tanpa
+// firebase-admin). Lookup token gratis dan tidak memakai kuota Firestore.
+async function verifyFirebaseUser(req) {
+    const header = req.headers.authorization || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+    if (!token) return null;
 
-    if (req.method === "OPTIONS") return res.status(200).end();
+    const apiKey = process.env.FIREBASE_API_KEY || process.env.VITE_FIREBASE_API_KEY;
+    if (!apiKey) throw new Error("FIREBASE_API_KEY not configured");
+
+    const r = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ idToken: token }),
+        }
+    );
+    if (!r.ok) return null;
+    const data = await r.json();
+    return data.users?.[0]?.localId || null;
+}
+
+const MAX_BODY_CHARS = 400_000;
+
+module.exports = async function handler(req, res) {
+    // Same-origin only (frontend & API di domain Vercel yang sama) — tidak ada CORS wildcard.
     if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
     try {
+        const uid = await verifyFirebaseUser(req);
+        if (!uid) return res.status(401).json({ error: "Unauthorized" });
+
         const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
         const { messages } = body;
 
         if (!messages || !Array.isArray(messages) || messages.length === 0) {
             return res.status(400).json({ error: "Messages required" });
+        }
+        if (messages.some((message) => !message || !["system", "user", "assistant", "tool"].includes(message.role))) {
+            return res.status(400).json({ error: "Invalid message role" });
+        }
+        if (JSON.stringify(messages).length > MAX_BODY_CHARS) {
+            return res.status(413).json({ error: "Payload too large" });
         }
 
         // SSE headers — set early, before provider attempts
@@ -79,7 +141,6 @@ module.exports = async function handler(req, res) {
 
         const finishStream = (content, reasoning, provider, model, fallbackError) => {
             if (streamEnded) return;
-            streamEnded = true;
             sendEvent({
                 type: "done",
                 content: content || reasoning || "Sorry, no answer available.",
@@ -88,6 +149,7 @@ module.exports = async function handler(req, res) {
                 model: model || null,
                 fallbackError: fallbackError || null,
             });
+            streamEnded = true;
             res.end();
         };
 
@@ -102,7 +164,7 @@ module.exports = async function handler(req, res) {
                 Authorization: `Bearer ${apiKey}`,
                 "Content-Type": "application/json",
             },
-            body: JSON.stringify({ model, messages, stream: true }),
+            body: JSON.stringify({ model, messages, tools: TOOLS, stream: true }),
         });
 
         if (!response.ok) {
@@ -116,7 +178,13 @@ module.exports = async function handler(req, res) {
         const decoder = new TextDecoder();
         const result = await streamResponse(reader, decoder, sendEvent);
 
-        finishStream(result.content, result.reasoning, "gemini", model, null);
+        if (result.calls.length) {
+            sendEvent({ type: "tool_calls", calls: result.calls });
+            streamEnded = true;
+            res.end();
+        } else {
+            finishStream(result.content, result.reasoning, "gemini", model, null);
+        }
 
     } catch (err) {
         console.error("ask-ai error:", err.message, err.stack);

@@ -69,12 +69,7 @@ The application is tailored for personal financial health management. Data is us
 
 | Technology | Version | Purpose | Source |
 |---|---|---|---|
-| **Express** | `^5.2.1` | Local development backend for AI orchestration | `server/server.js` |
-| **Google Gemini API** | `v1beta` | Generative AI completions (`gemini-3.5-flash-lite`) via OpenAI-compatible endpoint | `server/server.js`, `api/ask.js` |
-| **Firebase Admin SDK** | `^13.10.0` | Server-side credentials and Firestore access | `server/package.json` |
-| **Axios** | `^1.16.1` | Streaming HTTP client for server-side Gemini requests | `server/server.js` |
-| **express-rate-limit** | `^8.5.2` | IP-based request rate limiting (30 req/min) | `server/server.js` |
-| **CORS** | `^2.8.6` | Cross-Origin Resource Sharing handling | `server/server.js` |
+| **Google Gemini API** | `v1beta` | Generative AI completions (`gemini-3.5-flash-lite`) via OpenAI-compatible endpoint | `api/ask.js` |
 | **Vercel Serverless** | Node.js | Edge-deployed serverless function with SSE streaming | `api/ask.js`, `vercel.json` |
 
 ---
@@ -104,21 +99,14 @@ flowchart TD
     end
 
     subgraph AIService["AI Assistant Subsystem"]
-        subgraph LocalDev["Local Development"]
-            EXP_SRV["Express Server (:3001)\n(Memory Map, Token Guard)"]
-        end
-        subgraph Production["Production Deployment"]
-            VERCEL_FN["Vercel Serverless\n(/api/ask)"]
-        end
+        VERCEL_FN["Vercel Serverless\n(/api/ask)"]
         GEMINI["Google Gemini API\n(generativelanguage.googleapis.com)"]
     end
 
     AUTH_CLIENT <--> F_AUTH
     FS_CLIENT <--> F_STORE
     
-    UI -- "Local AI (SSE)" --> EXP_SRV
-    UI -- "Production AI (SSE)" --> VERCEL_FN
-    EXP_SRV --> GEMINI
+    UI -- "AI (SSE)" --> VERCEL_FN
     VERCEL_FN --> GEMINI
 ```
 
@@ -162,11 +150,11 @@ sequenceDiagram
     autonumber
     participant U as User
     participant Chat as AIChat.jsx
-    participant API as AI Service (Express / Vercel)
+    participant API as Vercel Function (/api/ask)
     participant Gemini as Google Gemini API
 
     U->>Chat: Asks: "Berapa total belanja makanan bulan ini?"
-    Chat->>API: POST /ask-ai (with question & transaction context)
+    Chat->>API: POST /api/ask (with messages & transaction context)
     API->>Gemini: POST /chat/completions (stream=true)
     
     loop Server-Sent Events (SSE)
@@ -200,10 +188,6 @@ FInDash-Pribadi/
 ├── scripts/                            # Operational & Migration Utilities
 │   ├── migrate-category.mjs            #   Firestore batch data migration script
 │   └── seed-mastercategory.mjs         #   Default categories seeding script
-├── server/                             # Express.js Backend (Local AI orchestration)
-│   ├── package.json                    #   Backend dependencies
-│   ├── server.js                       #   Express API: /init-ai, /ask-ai (SSE), /provider
-│   └── serviceAccountKey.json          #   Firebase Admin credentials
 ├── src/                                # React Frontend Application
 │   ├── components/                     #   Reusable Shared UI Components
 │   │   ├── MobileBottomNav.jsx         #     Mobile bottom tab navigation with FAB (+)
@@ -242,7 +226,7 @@ FInDash-Pribadi/
 │   ├── firebase.js                     #   Client Firebase SDK initialization
 │   ├── index.css                       #   Tailwind CSS v4 stylesheet (@import "tailwindcss")
 │   └── main.jsx                        #   React application DOM mounting entrypoint
-├── .env                                # Root environment configuration (Frontend + Server)
+├── .env                                # Root environment configuration (Frontend + AI function)
 ├── .gitignore                          # Git file exclusion rules
 ├── eslint.config.js                    # ESLint 9/10 flat configuration
 ├── FileTree.md                         # Reference project file map
@@ -271,7 +255,7 @@ FInDash-Pribadi/
 | **Category Distribution Grid** | 10×10 visual proportional breakdown grid representing category spending percentages | `/analytics` | `src/pages/Doughnut.jsx` |
 | **Master Category Manager** | Create, update, and delete custom spending categories with color picker and icon presets | Settings in `/login` | `src/pages/MasterCategory.jsx`, `src/pages/EditCategory.jsx` |
 | **Excel Export & Import** | Export transactions to multi-sheet Excel file (`FinDash-Data.xlsx`) and import `.xlsx` records back into Firestore | Settings in `/login` | `src/pages/DataExportImport.jsx` |
-| **AI Financial Advisor** | Streaming conversational assistant with real-time reasoning and Markdown tables, grounded in transaction data | `/ai` | `src/pages/AIChat.jsx`, `server/server.js`, `api/ask.js` |
+| **AI Financial Advisor** | Streaming conversational assistant with real-time reasoning and Markdown tables, grounded in transaction data | `/ai` | `src/pages/AIChat.jsx`, `api/ask.js` |
 | **Offline Data & Queue** | Optimistic mutations with localStorage queuing and automatic background replay upon network reconnection | App-wide | `src/context/FirestoreContext.jsx`, `src/context/OfflineQueue.js` |
 | **WIB Time Standardization** | Guarantees consistent date handling under Western Indonesia Time (UTC+7) across all timezones | App-wide | `src/utils/time.js` |
 | **Modal Accessibility** | Traps focus inside open dialogs and enables closing via the `Escape` key | All modals | `src/hooks/useModalA11y.js` |
@@ -391,36 +375,14 @@ When an action occurs without network connectivity, mutations are buffered in `l
 
 The AI subsystem provides natural language analysis of the user's spending habits. It uses **Google Gemini** (`gemini-3.5-flash-lite`) via an OpenAI-compatible SSE streaming endpoint.
 
-- **Local Development**: Proxied through Express backend at `http://localhost:3001`.
-- **Production (Vercel)**: Proxied through Serverless edge function at `/api/ask`.
+- **Local and production**: Proxied through the Vercel function at `/api/ask`.
 
 ### Endpoints
-
-#### Express Server (`server/server.js`) — Localhost :3001
-
-##### `POST /init-ai`
-Initializes per-user memory context by ingesting the latest user transaction records.
-- **Request Body**: `{ "transactions": [{ "title": "...", "amount": 10000, "type": "expense", "category": "Pangan", "date": "..." }] }`
-- **Response**: `{ "success": true, "message": "AI initialized" }`
-
-##### `POST /ask-ai`
-Streams the AI's reasoning and response for a given question using Server-Sent Events (SSE).
-- **Request Body**: `{ "question": "Berapa pengeluaran terbesar saya?" }`
-- **SSE Stream Output**:
-  - `data: {"type": "reasoning", "text": "Analyzing transactions..."}`
-  - `data: {"type": "content", "text": "Pengeluaran terbesar Anda adalah..."}`
-  - `data: {"type": "done", "content": "...", "reasoning": "...", "provider": "gemini", "model": "gemini-3.5-flash-lite"}`
-
-##### `GET /provider`
-Inspect active provider and configured Gemini model.
-- **Response**: `{ "provider": "gemini", "model": "gemini-3.5-flash-lite" }`
-
----
 
 #### Vercel Serverless Function (`api/ask.js`) — Production
 
 ##### `POST /api/ask`
-Stateless SSE streaming function for production deployments on Vercel.
+Stateless SSE streaming function on Vercel.
 - **Request Body**: `{ "messages": [{ "role": "system"|"user", "content": "..." }] }`
 - **Headers**:
   - `Content-Type: text/event-stream; charset=utf-8`
@@ -430,7 +392,7 @@ Stateless SSE streaming function for production deployments on Vercel.
 
 ## 9. Environment Variables
 
-The project uses a unified root `.env` file that configures both the frontend Vite build and the local Express server.
+The root `.env` file configures the frontend Vite build and AI function.
 
 ### Configuration Reference
 
@@ -448,25 +410,12 @@ VITE_FIREBASE_APP_ID=1:1234567890:web:...
 # ==========================================
 # AI Service Configuration
 # ==========================================
-# Local development AI URL (leave blank in production to use relative /api/ask)
-VITE_AI_API_URL=http://localhost:3001
-
-# Google Gemini API Key (Required for server and serverless AI)
+# Google Gemini API Key (Required for the AI function)
 GEMINI_API_KEY=AIzaSy...
 
 # Gemini Model Selection (default: gemini-3.5-flash-lite)
 GEMINI_MODEL=gemini-3.5-flash-lite
 
-# ==========================================
-# Firebase Admin Credentials (Server)
-# ==========================================
-FIREBASE_PROJECT_ID=findash-pribadi
-FIREBASE_CLIENT_EMAIL=firebase-adminsdk-...@findash-pribadi.iam.gserviceaccount.com
-# Optional: inline private key JSON string if not using serviceAccountKey.json file
-# FIREBASE_SERVICE_ACCOUNT={"type":"service_account",...}
-
-# Optional: CORS allowed origin (defaults to http://localhost:5173)
-CORS_ORIGIN=http://localhost:5173
 ```
 
 ---
@@ -488,31 +437,25 @@ CORS_ORIGIN=http://localhost:5173
    cd FInDash-Pribadi
    ```
 
-2. **Install frontend and backend dependencies**:
+2. **Install dependencies**:
    ```bash
    npm install
-   cd server && npm install && cd ..
    ```
 
 3. **Configure environment variables**:
    Create or verify your `.env` file in the root directory using the template shown in [Section 9](#9-environment-variables). Ensure `GEMINI_API_KEY` and Firebase credentials are filled.
 
-4. **Add Firebase Admin Service Account Key (for local AI)**:
-   Place your Firebase service account JSON file at `server/serviceAccountKey.json`.
-
-5. **Start the development servers**:
+4. **Start the development server**:
    ```bash
    npm run dev
    ```
-   This runs both the Vite frontend server on `http://localhost:5173` and the Express AI backend on `http://localhost:3001` concurrently.
+   This starts Vite at `http://localhost:5173`. To test AI chat locally, run `vercel dev`, which serves the `/api/ask` Vercel function.
 
 ### Useful NPM Scripts
 
 | Command | Action |
 |---|---|
-| `npm run dev` | Installs server deps and starts Vite + Express concurrently |
-| `npm run dev:fe` | Starts frontend Vite dev server only (`:5173`) |
-| `npm run dev:server` | Starts Express AI server only (`:3001`) |
+| `npm run dev` | Starts the Vite development server |
 | `npm run build` | Compiles production assets into `dist/` |
 | `npm run preview` | Previews production build locally |
 | `npm run lint` | Runs ESLint analysis across the repository |
@@ -613,7 +556,7 @@ export default function MyComponent() {
 - **Rationale**: Eliminates runtime script overhead, enables tree-shaking and production bundle optimization, and simplifies dark mode support (`dark:` selector styling) without complex configuration files.
 
 ### 4. Google Gemini API with Server-Sent Events (SSE)
-- **Decision**: Standardized on Google Gemini (`gemini-3.5-flash-lite`) using SSE streaming for both local Express development and production Vercel serverless deployment.
+- **Decision**: Standardized on Google Gemini (`gemini-3.5-flash-lite`) using SSE streaming through the Vercel function for local testing and production deployment.
 - **Rationale**: Provides fast, cost-effective inference with native streaming capability. Users observe live thinking/reasoning before the final answer arrives, creating an engaging, responsive chat experience.
 
 ### 5. Western Indonesia Time (WIB) Standardization

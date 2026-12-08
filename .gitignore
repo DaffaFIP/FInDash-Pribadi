@@ -1,3 +1,9 @@
+# Dependencies & build output
+node_modules
+dist
+dist-ssr
+.vite/
+
 # Logs
 logs
 *.log
@@ -7,36 +13,36 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+# Environment & secrets
+.env
+server/.env
 *.local
+# Firebase Admin SDK key (jangan commit!)
+server/serviceAccountKey.json
 
-# Editor directories and files
+# Editor & OS files
 .vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
+Thumbs.db
+Desktop.ini
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
 
-# Environment
-.env
-server/.env
-*.local
+# Firebase cache
+.firebase/
 
-# Firebase Admin SDK key (jangan commit!)
-server/serviceAccountKey.json
-
-
-# docs
+# Docs & AI agent tooling (lokal saja)
 docs/
-.agents/
-# md file
 AGENTS.md
+.agents/
+.opencode/
+.playwright-mcp/
+graphify-out/
 
 # App screenshots
 *-adddata.png
@@ -44,20 +50,3 @@ AGENTS.md
 *-home*.png
 *-login.png
 *-overview.png
-
-# OS files
-Thumbs.db
-Desktop.ini
-
-# Vite cache
-.vite/
-
-# Firebase cache (jika ada)
-.firebase/
-
-# Playwright MCP — screenshots & logs
-.playwright-mcp/
-
-# Graphify knowledge graph & OpenCode skill
-graphify-out/
-.opencode/

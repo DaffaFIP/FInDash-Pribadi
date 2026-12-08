@@ -1,7 +1,11 @@
 // firebase.js
 
 import { initializeApp } from "firebase/app"
-import { getFirestore } from "firebase/firestore"
+import {
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from "firebase/firestore"
 import { getAuth } from "firebase/auth";
 
 const firebaseConfig = {
@@ -15,5 +19,12 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
-export const db = getFirestore(app);
+// Cache IndexedDB persisten: data tampil instan dari cache saat reload, dan
+// listener yang tersambung ulang (< 30 menit) hanya ditagih untuk dokumen yang
+// berubah, bukan seluruh koleksi. Multi-tab manager agar beberapa tab berbagi cache.
+export const db = initializeFirestore(app, {
+  localCache: persistentLocalCache({
+    tabManager: persistentMultipleTabManager(),
+  }),
+});
 export const auth = getAuth(app);

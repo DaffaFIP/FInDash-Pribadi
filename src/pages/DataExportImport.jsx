@@ -1,12 +1,5 @@
 import { useRef, useState } from "react";
-import {
-  collection,
-  query,
-  where,
-  getDocs,
-  writeBatch,
-  doc,
-} from "firebase/firestore";
+import { collection, writeBatch, doc } from "firebase/firestore";
 import { db } from "../firebase";
 import { useFirestore } from "../context/FirestoreContext";
 import * as XLSX from "xlsx";
@@ -35,44 +28,29 @@ export default function DataExportImport({ user, onSuccess, onError }) {
   const handleExport = async () => {
     setExportLoading(true);
     try {
-      const [expenseSnap, categorySnap, incomeSnap] = await Promise.all([
-        getDocs(query(collection(db, "expense"), where("uid", "==", user.uid))),
-        getDocs(
-          query(collection(db, "mastercategory"), where("uid", "==", user.uid))
-        ),
-        getDocs(query(collection(db, "income"), where("uid", "==", user.uid))),
-      ]);
+      // Data diambil dari FirestoreContext (sudah tersinkron real-time),
+      // jadi ekspor tidak memakan kuota read Firestore sama sekali.
+      const expenseData = (firestore?.expense.data || []).map((data) => ({
+        Title: data.title || "",
+        Amount: Number(data.amount || 0),
+        Category: data.category || "",
+        Date: toLocalDateInputValue(data.Date),
+      }));
 
-      const expenseData = expenseSnap.docs.map((d) => {
-        const data = d.data();
-        return {
-          Title: data.title || "",
-          Amount: Number(data.amount || 0),
-          Category: data.category || "",
-          Date: toLocalDateInputValue(data.Date),
-        };
-      });
-
-      const categoryData = categorySnap.docs
-        .map((d) => {
-          const data = d.data();
-          return {
-            Name: data.name || "",
-            Color: data.color || "#15803D",
-            Icon: data.icon || "tag",
-            Limit: Number(data.limit || 0),
-          };
-        })
+      const categoryData = (firestore?.mastercategory.data || [])
+        .map((data) => ({
+          Name: data.name || "",
+          Color: data.color || "#15803D",
+          Icon: data.icon || "tag",
+          Limit: Number(data.limit || 0),
+        }))
         .sort((a, b) => a.Name.localeCompare(b.Name, "id"));
 
-      const incomeData = incomeSnap.docs.map((d) => {
-        const data = d.data();
-        return {
-          Title: data.title || "",
-          Amount: Number(data.amount || 0),
-          Date: toLocalDateInputValue(data.Date),
-        };
-      });
+      const incomeData = (firestore?.income.data || []).map((data) => ({
+        Title: data.title || "",
+        Amount: Number(data.amount || 0),
+        Date: toLocalDateInputValue(data.Date),
+      }));
 
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(
@@ -133,16 +111,15 @@ export default function DataExportImport({ user, onSuccess, onError }) {
           wb.Sheets["Kategori"];
 
         if (catSheet) {
-          const existingCatSnap = await getDocs(
-            query(collection(db, "mastercategory"), where("uid", "==", user.uid))
-          );
+          // Kategori existing diambil dari context (bukan getDocs ulang).
           const existingByName = new Map();
-          existingCatSnap.docs.forEach((d) => {
-            const name = String(d.data().name || "")
+          (firestore?.mastercategory.data || []).forEach((c) => {
+            if (c._pending) return;
+            const name = String(c.name || "")
               .trim()
               .toLowerCase();
             if (name) {
-              existingByName.set(name, d.ref);
+              existingByName.set(name, doc(db, "mastercategory", c.id));
             }
           });
 

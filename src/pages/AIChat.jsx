@@ -2,31 +2,27 @@ import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Send, MessageSquare } from "lucide-react";
-import { collection, getDocs, query, where } from "firebase/firestore";
-
-import { db } from "../firebase";
-import { calculateCategoryLimits } from "../utils/budget";
+import { useFirestore } from "../context/FirestoreContext";
+import { runAiTool } from "../utils/aiTools";
 import { todayWIB, toLocalDateInputValue } from "../utils/time";
 
 export default function AIChat({ user }) {
-  const API_URL = import.meta.env.VITE_AI_API_URL || "http://localhost:3001";
-
-  const isLocal =
-    typeof window !== "undefined" &&
-    (window.location.hostname === "localhost" ||
-      window.location.hostname === "127.0.0.1");
+  const firestore = useFirestore();
+  const dataReady =
+    !!firestore &&
+    !firestore.expense.loading &&
+    !firestore.income.loading &&
+    !firestore.mastercategory.loading;
 
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [memoryReady, setMemoryReady] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [streamMode, setStreamMode] = useState(null); // null | "thinking" | "dots"
   const [liveReasoning, setLiveReasoning] = useState("");
   const [liveContent, setLiveContent] = useState("");
 
-  const initialized = useRef(false);
   const chatEndRef = useRef(null);
-  const systemPromptRef = useRef(null);
   const chatContainerRef = useRef(null);
   const shouldAutoScroll = useRef(true);
 
@@ -53,159 +49,28 @@ export default function AIChat({ user }) {
     if (shouldAutoScroll.current) scrollToBottom();
   }, [messages, liveReasoning, liveContent]);
 
-  const loadUserFinancialContext = async () => {
-    const expenseQ = query(
-      collection(db, "expense"),
-      where("uid", "==", user.uid)
-    );
-    const incomeQ = query(
-      collection(db, "income"),
-      where("uid", "==", user.uid)
-    );
-    const categoryQ = query(
-      collection(db, "mastercategory"),
-      where("uid", "==", user.uid)
-    );
+  const loadUserFinancialContext = () => ({
+    expenses: (firestore?.expense.data || []).filter((item) => !item._pending),
+    incomes: (firestore?.income.data || []).filter((item) => !item._pending),
+    categories: (firestore?.mastercategory.data || []).filter((item) => !item._pending),
+  });
 
-    const [expenseSnap, incomeSnap, categorySnap] = await Promise.all([
-      getDocs(expenseQ),
-      getDocs(incomeQ),
-      getDocs(categoryQ),
-    ]);
-
-    const rawExpenses = expenseSnap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        ...data,
-        Date: data.Date?.toDate ? data.Date.toDate() : data.Date,
-      };
-    });
-
-    const rawCategories = categorySnap.docs.map((d) => ({
-      id: d.id,
-      ...d.data(),
-    }));
-
-    const today = todayWIB();
-    const categoryLimits = calculateCategoryLimits(
-      rawCategories,
-      rawExpenses,
-      today.getFullYear(),
-      today.getMonth()
-    ).map((item) => ({
-      name: item.name,
-      limit: item.limit,
-      spentThisMonth: item.spent,
-      remainingThisMonth: item.limit > 0 ? item.remaining : null,
-      status: item.status,
-    }));
-
-    const transactions = [
-      ...rawExpenses.map((data) => ({
-        title: data.title,
-        category: data.category,
-        amount: data.amount,
-        date: toLocalDateInputValue(data.Date) || "-",
-        type: "expense",
-      })),
-      ...incomeSnap.docs.map((d) => {
-        const data = d.data();
-        return {
-          title: data.title,
-          amount: data.amount,
-          date: toLocalDateInputValue(data.Date) || "-",
-          type: "income",
-        };
-      }),
-    ];
-
-    return { transactions, categories: categoryLimits };
+  const buildSystemPrompt = (data) => {
+    const today = toLocalDateInputValue(todayWIB());
+    const dates = [...data.expenses, ...data.incomes].map((item) => toLocalDateInputValue(item.Date)).filter(Boolean).sort();
+    const total = (items) => items.filter((item) => toLocalDateInputValue(item.Date).startsWith(today.slice(0, 7))).reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    return `Kamu adalah Asisten AI Keuangan pribadi untuk aplikasi FinDash. Jawab dalam Bahasa Indonesia yang jelas, ringkas, dan profesional.
+Tanggal hari ini (WIB): ${today}. Kategori: ${data.categories.map((item) => item.name).join(", ") || "belum ada"}.
+Rentang data: ${dates.length ? `${dates[0]} sampai ${dates[dates.length - 1]}` : "belum ada"}.
+Jumlah transaksi: ${data.expenses.length} pengeluaran dan ${data.incomes.length} pemasukan.
+Bulan ini: pemasukan Rp${total(data.incomes)}, pengeluaran Rp${total(data.expenses)}.
+Gunakan tool untuk memperoleh rincian transaksi, ringkasan, atau limit kategori yang diperlukan agar jawaban akurat.`;
   };
-
-  // --- LOCAL: ambil transaksi & kategori via client SDK, kirim ke Express server ---
-  const initLocal = async () => {
-    try {
-      const token = await user.getIdToken();
-      const { transactions, categories } = await loadUserFinancialContext();
-
-      await fetch(API_URL + "/init-ai", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ transactions, categories }),
-      });
-
-      console.log("AI initialized (local)");
-    } catch (err) {
-      console.log(err);
-    }
-  };
-
-  // --- DEPLOYED: init via Firestore client SDK ---
-  const initDeployed = async () => {
-    try {
-      const { transactions, categories } = await loadUserFinancialContext();
-      const today = todayWIB();
-      const currentMonthLabel = today.toLocaleDateString("id-ID", {
-        month: "long",
-        year: "numeric",
-      });
-
-      const categorySection =
-        categories.length > 0
-          ? categories
-              .map((c) =>
-                c.limit > 0
-                  ? `- ${c.name}: limit Rp${c.limit}, terpakai (${currentMonthLabel}) Rp${c.spentThisMonth}, sisa Rp${c.remainingThisMonth} (status: ${c.status})`
-                  : `- ${c.name}: tanpa limit bulanan, terpakai (${currentMonthLabel}) Rp${c.spentThisMonth}`
-              )
-              .join("\n")
-          : "- Belum ada kategori.";
-
-      systemPromptRef.current = `Kamu adalah Asisten AI Keuangan pribadi untuk aplikasi FinDash. Jawab dalam Bahasa Indonesia yang jelas, ringkas, dan profesional.
-
-Ringkasan Pos & Limit Kategori (${currentMonthLabel}):
-${categorySection}
-
-Data Transaksi Pengguna:
-${transactions
-  .map((t) => {
-    let line = `- ${t.title} (${t.type || "expense"})`;
-    if (t.category) line += `\n  kategori: ${t.category}`;
-    line += `\n  nominal: Rp${t.amount}\n  tanggal: ${t.date}`;
-    return line;
-  })
-  .join("\n\n")}
-
-Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertanyaan pengguna secara akurat.`;
-
-      setMemoryReady(true);
-      console.log("AI initialized (deployed)");
-    } catch (err) {
-      console.log(err);
-    }
-  };
-
-  // --- INIT ---
-  useEffect(() => {
-    if (initialized.current) return;
-    initialized.current = true;
-
-    if (isLocal) {
-      setTimeout(() => initLocal());
-    } else {
-      setTimeout(() => initDeployed());
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // --- ASK AI (streaming) ---
   const askAI = async () => {
     if (!question.trim() || loading) return;
-    if (!isLocal && !memoryReady) return;
+    if (!dataReady) return;
 
     const userQuestion = question.trim();
     setQuestion("");
@@ -220,35 +85,24 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
     let localReasoning = "";
     let mode = null; // null | "thinking" | "dots"
 
-    const streamUrl = isLocal ? API_URL + "/ask-ai" : "/api/ask";
-
-    const buildBody = () => {
-      if (isLocal) {
-        return { question: userQuestion };
-      }
-      return {
-        messages: [
-          { role: "system", content: systemPromptRef.current },
-          ...messages,
-          { role: "user", content: userQuestion },
-        ],
-      };
-    };
-
-    const buildHeaders = async () => {
-      const headers = { "Content-Type": "application/json" };
-      if (isLocal) {
-        const token = await user.getIdToken();
-        headers["Authorization"] = `Bearer ${token}`;
-      }
-      return headers;
-    };
+    const financialData = loadUserFinancialContext();
+    const requestMessages = [
+      { role: "system", content: buildSystemPrompt(financialData) },
+      ...messages.filter((message) => message.role === "user" || message.role === "assistant").slice(-19).map(({ role, content }) => ({ role, content })),
+      { role: "user", content: userQuestion },
+    ];
 
     try {
-      const res = await fetch(streamUrl, {
+      const token = await user.getIdToken();
+      let completed = false;
+      for (let round = 0; round < 5; round++) {
+      mode = null;
+      let calls = null;
+      finalAnswer = "";
+      const res = await fetch("/api/ask", {
         method: "POST",
-        headers: await buildHeaders(),
-        body: JSON.stringify(buildBody()),
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ messages: requestMessages }),
       });
 
       if (!res.ok) {
@@ -267,15 +121,10 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
         try {
           const data = JSON.parse(payload);
 
-          if (data.type === "provider-fallback") {
-            setMessages((prev) => [
-              ...prev,
-              {
-                role: "system",
-                content: `${data.error} - beralih ke mode cadangan`,
-              },
-            ]);
+          if (data.type === "tool_calls") {
+            calls = data.calls;
           } else if (data.type === "reasoning") {
+            setSearching(false);
             if (!mode) {
               mode = "thinking";
               setStreamMode("thinking");
@@ -283,6 +132,7 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
             localReasoning += data.text;
             setLiveReasoning((prev) => prev + data.text);
           } else if (data.type === "content") {
+            setSearching(false);
             if (!mode) {
               mode = "dots";
               setStreamMode("dots");
@@ -315,6 +165,28 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
 
       if (buffer.trim()) processLine(buffer);
 
+      if (calls?.length) {
+        if (round === 4) throw new Error("Batas pencarian data tercapai. Silakan coba pertanyaan yang lebih spesifik.");
+        setSearching(true);
+        setStreamMode(null);
+        setLiveContent("");
+        requestMessages.push({ role: "assistant", content: null, tool_calls: calls });
+        for (const call of calls) {
+          let result;
+          try {
+            result = runAiTool(call.function?.name, JSON.parse(call.function?.arguments || "{}"), financialData);
+          } catch {
+            result = { error: "Argumen tool tidak valid" };
+          }
+          requestMessages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result) });
+        }
+        continue;
+      }
+      completed = true;
+      break;
+      }
+      if (!completed) throw new Error("Batas pencarian data tercapai.");
+
       if (!finalAnswer) finalAnswer = "";
 
       const isReasoningOnly = !!(
@@ -341,6 +213,7 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
         },
       ]);
     } finally {
+      setSearching(false);
       setLoading(false);
       setStreamMode(null);
       setLiveReasoning("");
@@ -489,7 +362,7 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
           {loading && streamMode !== "thinking" && (
             <div className="flex justify-start">
               <div className="max-w-[90%] rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2] dark:bg-[#1B2622] px-4 py-3 md:max-w-[80%]">
-                <div className="flex items-center gap-1.5">
+                {searching ? <span className="text-sm text-slate-500 dark:text-slate-400">Mencari data...</span> : <div className="flex items-center gap-1.5">
                   <span
                     className="h-2 w-2 animate-bounce rounded-full bg-green-600 dark:bg-green-400"
                     style={{ animationDelay: "0ms" }}
@@ -502,7 +375,7 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
                     className="h-2 w-2 animate-bounce rounded-full bg-green-600 dark:bg-green-400"
                     style={{ animationDelay: "300ms" }}
                   ></span>
-                </div>
+                </div>}
               </div>
             </div>
           )}
@@ -552,14 +425,14 @@ Gunakan data transaksi dan limit kategori di atas untuk menjawab seluruh pertany
             onKeyDown={(e) => e.key === "Enter" && askAI()}
             placeholder="Tulis pertanyaan keuangan..."
             className="flex-1 rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-3 text-sm text-slate-900 dark:text-slate-100 outline-none transition focus:border-green-700 focus:ring-2 focus:ring-green-600/30 md:p-3.5 md:text-base"
-            disabled={loading || (!isLocal && !memoryReady)}
+            disabled={loading || !dataReady}
           />
 
           <button
             type="button"
             onClick={askAI}
             disabled={
-              loading || !question.trim() || (!isLocal && !memoryReady)
+              loading || !question.trim() || !dataReady
             }
             aria-label="Kirim pertanyaan"
             className="rounded-xl bg-green-700 hover:bg-green-800 p-3 text-white transition disabled:opacity-50 disabled:cursor-not-allowed md:p-3.5"

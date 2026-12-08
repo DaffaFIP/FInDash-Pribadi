@@ -1,5 +1,8 @@
 # File Tree: FInDash-Pribadi
 
+Dibuat dari `git ls-files` (file yang dilacak git). File lokal seperti `.env`
+dan `server/serviceAccountKey.json` sengaja tidak dicantumkan.
+
 ```
 ├── api/
 │   ├── ask.js
@@ -7,29 +10,31 @@
 ├── docs/
 │   └── superpowers/
 │       ├── plans/
-│       │   ├── 2026-08-01-calendar-page.md
-│       │   └── 2026-10-18-mobile-anti-slop-ui-implementation.md
+│       │   └── 2026-08-01-calendar-page.md
 │       └── specs/
-│           ├── 2026-08-01-calendar-page-design.md
-│           └── 2026-10-18-mobile-anti-slop-ui-design.md
+│           └── 2026-08-01-calendar-page-design.md
 ├── public/
-│   ├── favicon.svg
-│   └── icons.svg
+│   └── favicon.svg
 ├── scripts/
 │   ├── migrate-category.mjs
-│   └── seed-mastercategory.mjs
+│   ├── seed-mastercategory.mjs
+│   └── verify-utils.mjs
 ├── server/
+│   ├── package-lock.json
 │   ├── package.json
-│   ├── server.js
-│   └── serviceAccountKey.json
+│   └── server.js
 ├── src/
 │   ├── components/
+│   │   ├── CategoryBudgetBoard.jsx
+│   │   ├── CategoryBudgetHint.jsx
 │   │   ├── MobileBottomNav.jsx
 │   │   ├── QuickAddSheet.jsx
+│   │   ├── ResetDataModal.jsx
 │   │   └── Spinner.jsx
 │   ├── context/
 │   │   ├── FirestoreContext.jsx
-│   │   └── OfflineQueue.js
+│   │   ├── OfflineQueue.js
+│   │   └── ThemeContext.jsx
 │   ├── hooks/
 │   │   └── useModalA11y.js
 │   ├── pages/
@@ -55,15 +60,17 @@
 │   │   ├── ProtectedRoute.jsx
 │   │   └── SuccessModal.jsx
 │   ├── utils/
+│   │   ├── budget.js
 │   │   └── time.js
 │   ├── App.jsx
 │   ├── firebase.js
 │   ├── index.css
 │   └── main.jsx
-├── .env
 ├── .gitignore
 ├── eslint.config.js
+├── FileTree.md
 ├── index.html
+├── package-lock.json
 ├── package.json
 ├── README.md
 ├── vercel.json
