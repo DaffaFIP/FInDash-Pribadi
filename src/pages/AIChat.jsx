@@ -84,6 +84,7 @@ Gunakan tool untuk memperoleh rincian transaksi, ringkasan, atau limit kategori 
     let finalAnswer = "";
     let localReasoning = "";
     let mode = null; // null | "thinking" | "dots"
+    let usedModel = null;
 
     const financialData = loadUserFinancialContext();
     const requestMessages = [
@@ -127,6 +128,7 @@ Gunakan tool untuk memperoleh rincian transaksi, ringkasan, atau limit kategori 
 
           if (data.type === "tool_calls") {
             calls = data.calls;
+            if (data.model) usedModel = data.model;
           } else if (data.type === "reasoning") {
             setSearching(false);
             if (!mode) {
@@ -145,7 +147,10 @@ Gunakan tool untuk memperoleh rincian transaksi, ringkasan, atau limit kategori 
               setLiveContent((prev) => prev + data.text);
             }
             finalAnswer += data.text;
+          } else if (data.type === "provider") {
+            if (data.model) usedModel = data.model;
           } else if (data.type === "done") {
+            if (data.model) usedModel = data.model;
             finalAnswer =
               data.content || data.reasoning || localReasoning || finalAnswer;
           }
@@ -205,6 +210,7 @@ Gunakan tool untuk memperoleh rincian transaksi, ringkasan, atau limit kategori 
           role: "assistant",
           content: isReasoningOnly ? "" : finalAnswer,
           reasoning: localReasoning || null,
+          model: usedModel,
         },
       ]);
     } catch (err) {
@@ -355,6 +361,11 @@ Gunakan tool untuk memperoleh rincian transaksi, ringkasan, atau limit kategori 
                         <Markdown remarkPlugins={[remarkGfm]}>
                           {msg.content}
                         </Markdown>
+                        {msg.model && (
+                          <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">
+                            Dijawab oleh {msg.model}
+                          </p>
+                        )}
                       </>
                     )}
                   </div>

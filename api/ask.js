@@ -159,23 +159,37 @@ module.exports = async function handler(req, res) {
         };
 
         const apiKey = process.env.GEMINI_API_KEY;
-        const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-
         if (!apiKey) throw new Error("GEMINI_API_KEY not configured");
 
-        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-            method: "POST",
-            headers: {
-                Authorization: `Bearer ${apiKey}`,
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ model, messages, tools: TOOLS, stream: true }),
-        });
+        // Primary model first, then fallbacks (GEMINI_FALLBACK_MODELS, comma-separated).
+        const models = [
+            process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+            ...(process.env.GEMINI_FALLBACK_MODELS || "gemini-2.5-flash,gemini-2.5-flash-lite").split(","),
+        ].map((m) => m.trim()).filter((m, i, all) => m && all.indexOf(m) === i);
 
-        if (!response.ok) {
+        // Transient errors (overloaded / rate limited): retry the next model.
+        const RETRYABLE = new Set([429, 500, 502, 503, 504]);
+        let response = null;
+        let model = models[0];
+        let lastError = "";
+        for (const candidate of models) {
+            model = candidate;
+            response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${apiKey}`,
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ model, messages, tools: TOOLS, stream: true }),
+            });
+            if (response.ok) break;
             const errorText = await response.text();
-            throw new Error(`Gemini API error (${response.status}): ${errorText.slice(0, 200)}`);
+            lastError = `Gemini API error (${response.status}, ${model}): ${errorText.replace(/\s+/g, " ").slice(0, 200)}`;
+            console.error("ask-ai:", lastError);
+            if (!RETRYABLE.has(response.status)) break;
         }
+
+        if (!response.ok) throw new Error(lastError);
 
         sendEvent({ type: "provider", name: "gemini", model });
 
@@ -184,7 +198,7 @@ module.exports = async function handler(req, res) {
         const result = await streamResponse(reader, decoder, sendEvent);
 
         if (result.calls.length) {
-            sendEvent({ type: "tool_calls", calls: result.calls });
+            sendEvent({ type: "tool_calls", calls: result.calls, model });
             streamEnded = true;
             res.end();
         } else {
