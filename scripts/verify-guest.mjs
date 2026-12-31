@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -264,5 +265,9 @@ assert.equal(client.GUEST_UID, GUEST_UID);
 assert.equal(client.isGuest({ uid: "findash-guest" }), true);
 assert.equal(client.isGuest({ uid: "x" }), false);
 assert.equal(client.isGuest(null), false);
+
+// Runtime Vercel tidak bisa require() paket ESM, jadi fungsi harus termuat tanpa fitur itu.
+execFileSync(process.execPath, ["--no-experimental-require-module", "-e", "require('./api/guest-login.js')"],
+  { cwd: new URL("..", import.meta.url), stdio: "pipe" });
 
 console.log("verify-guest: OK");
