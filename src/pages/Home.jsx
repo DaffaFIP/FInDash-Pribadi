@@ -8,6 +8,7 @@ import SuccessModal from "./SuccessModal";
 import CategoryBudgetBoard from "../components/CategoryBudgetBoard";
 import { useFirestore } from "../context/FirestoreContext";
 import { parseLocalDate, toLocalDateInputValue, todayWIB } from "../utils/time";
+import { cleanItems } from "../utils/items";
 import { ArrowDownLeft, ArrowUpRight, SquarePen, Trash2 } from "lucide-react";
 
 export default function Home({ user }) {
@@ -51,6 +52,9 @@ export default function Home({ user }) {
     setEditData({
       ...item,
       Date: toLocalDateInputValue(item.Date),
+      items: item.items || [],
+      note: item.note || "",
+      receiptKey: item.receiptKey || "",
     });
     setIsEditOpen(true);
   };
@@ -63,6 +67,8 @@ export default function Home({ user }) {
           category: editData.category,
           amount: Number(editData.amount),
           Date: parseLocalDate(editData.Date) || new Date(),
+          items: cleanItems(editData.items),
+          note: String(editData.note || "").trim(),
         });
       } else {
         await updateIncome(editData.id, {

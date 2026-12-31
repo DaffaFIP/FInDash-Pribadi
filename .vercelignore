@@ -1,0 +1,4 @@
+storage/
+.env
+.env.*
+server/serviceAccountKey.json

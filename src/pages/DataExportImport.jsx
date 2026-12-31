@@ -6,8 +6,15 @@ import * as XLSX from "xlsx";
 import { Download, FileSpreadsheet, Upload } from "lucide-react";
 import Spinner from "../components/Spinner";
 import { parseLocalDate, toLocalDateInputValue } from "../utils/time";
+import { itemsToText, parseAmount, textToItems } from "../utils/items";
 
 const BATCH_LIMIT = 450;
+
+// Sel teks ("Rp 12.000", "12,000") diurai; sel angka dipakai apa adanya.
+const readAmount = (row) => {
+  const cell = row.Amount ?? row.amount ?? row.Nominal ?? 0;
+  return typeof cell === "string" ? parseAmount(cell) : Number(cell);
+};
 
 async function commitChunkedBatch(ops) {
   for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
@@ -35,6 +42,9 @@ export default function DataExportImport({ user, onSuccess, onError }) {
         Amount: Number(data.amount || 0),
         Category: data.category || "",
         Date: toLocalDateInputValue(data.Date),
+        Items: itemsToText(data.items),
+        Note: data.note || "",
+        Receipt: data.receiptKey || "",
       }));
 
       const categoryData = (firestore?.mastercategory.data || [])
@@ -56,7 +66,15 @@ export default function DataExportImport({ user, onSuccess, onError }) {
       XLSX.utils.book_append_sheet(
         wb,
         XLSX.utils.json_to_sheet(expenseData, {
-          header: ["Title", "Amount", "Category", "Date"],
+          header: [
+            "Title",
+            "Amount",
+            "Category",
+            "Date",
+            "Items",
+            "Note",
+            "Receipt",
+          ],
         }),
         "Expense"
       );
@@ -176,7 +194,7 @@ export default function DataExportImport({ user, onSuccess, onError }) {
             const title = String(
               row.Title ?? row.title ?? row.Judul ?? ""
             ).trim();
-            const amount = Number(row.Amount ?? row.amount ?? row.Nominal ?? 0);
+            const amount = readAmount(row);
             if (!title && !amount) continue;
 
             const parsedDate =
@@ -192,6 +210,11 @@ export default function DataExportImport({ user, onSuccess, onError }) {
                 ).trim(),
                 uid: user.uid,
                 Date: parsedDate,
+                items: textToItems(row.Items ?? row.Barang),
+                note: String(row.Note ?? row.Catatan ?? "")
+                  .trim()
+                  .slice(0, 500),
+                receiptKey: String(row.Receipt ?? "").trim(),
               })
             );
             expAdded++;
@@ -206,7 +229,7 @@ export default function DataExportImport({ user, onSuccess, onError }) {
             const title = String(
               row.Title ?? row.title ?? row.Judul ?? ""
             ).trim();
-            const amount = Number(row.Amount ?? row.amount ?? row.Nominal ?? 0);
+            const amount = readAmount(row);
             if (!title && !amount) continue;
 
             const parsedDate =

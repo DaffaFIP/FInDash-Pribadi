@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 /* eslint-disable react-refresh/only-export-components */
 import {
   collection,
@@ -15,6 +15,7 @@ import {
   disableNetwork,
 } from "firebase/firestore";
 import { db } from "../firebase";
+import { removeAllReceipts, removeReceipt } from "../utils/receipts";
 
 
 const BATCH_LIMIT = 450;
@@ -44,6 +45,8 @@ export function FirestoreProvider({ user, children }) {
     typeof navigator !== "undefined" ? navigator.onLine : true
   );
   const [writeError, setWriteError] = useState(null);
+  // Data pengeluaran terbaru, untuk cek foto yang masih dipakai data lain.
+  const expensesRef = useRef([]);
   const pendingWrites = [expenseState, incomeState, catState].reduce(
     (count, state) => count + state.data.filter((item) => item._pending).length,
     0
@@ -88,6 +91,7 @@ export function FirestoreProvider({ user, children }) {
               _pending: d.metadata.hasPendingWrites,
             };
           });
+          if (name === "expense") expensesRef.current = data;
           setter({
             data: name === "mastercategory" ? data : sortByDateDesc(data),
             loading: false,
@@ -172,8 +176,17 @@ export function FirestoreProvider({ user, children }) {
   }, [reportError]);
 
   const deleteExpense = useCallback(async (id) => {
-    deleteDoc(doc(db, "expense", id)).catch(reportError);
-  }, [reportError]);
+    const key = expensesRef.current.find((item) => item.id === id)?.receiptKey;
+    deleteDoc(doc(db, "expense", id))
+      .then(() => {
+        // Hanya setelah data benar-benar terhapus, dan bila tak dipakai lagi.
+        const stillUsed = expensesRef.current.some(
+          (item) => item.id !== id && item.receiptKey === key
+        );
+        if (!stillUsed) return removeReceipt(user, key);
+      })
+      .catch(reportError);
+  }, [user, reportError]);
 
   const addIncome = useCallback(async (data) => {
     const ref = doc(collection(db, "income"));
@@ -205,7 +218,7 @@ export function FirestoreProvider({ user, children }) {
     deleteDoc(doc(db, "mastercategory", id)).catch(reportError);
   }, [reportError]);
 
-  const deleteAllUserData = useCallback(async () => {
+  const deleteAllUserData = useCallback(async ({ deletePhotos = true } = {}) => {
     if (!user) {
       throw new Error("Anda harus masuk terlebih dahulu untuk menghapus data.");
     }
@@ -229,10 +242,14 @@ export function FirestoreProvider({ user, children }) {
 
     await commitChunkedBatch(deleteOps);
 
+    // Foto dihapus belakangan: bila hapus data gagal, foto tetap ada.
+    const photosFailed = deletePhotos && !(await removeAllReceipts(user));
+
     return {
       expense: expSnap.size,
       income: incSnap.size,
       mastercategory: catSnap.size,
+      photosFailed,
     };
   }, [isOnline, user]);
 

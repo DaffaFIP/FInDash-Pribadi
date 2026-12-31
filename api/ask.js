@@ -1,3 +1,5 @@
+const { verifyFirebaseUser, callGemini } = require("./_lib.js");
+
 const dateProperties = {
     start_date: { type: "string", description: "Tanggal awal YYYY-MM-DD, inklusif" },
     end_date: { type: "string", description: "Tanggal akhir YYYY-MM-DD, inklusif" },
@@ -86,29 +88,6 @@ function streamResponse(reader, decoder, sendEvent) {
     });
 }
 
-// Verifikasi Firebase ID token lewat Identity Toolkit REST API (tanpa
-// firebase-admin). Lookup token gratis dan tidak memakai kuota Firestore.
-async function verifyFirebaseUser(req) {
-    const header = req.headers.authorization || "";
-    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-    if (!token) return null;
-
-    const apiKey = process.env.FIREBASE_API_KEY || process.env.VITE_FIREBASE_API_KEY;
-    if (!apiKey) throw new Error("FIREBASE_API_KEY not configured");
-
-    const r = await fetch(
-        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
-        {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ idToken: token }),
-        }
-    );
-    if (!r.ok) return null;
-    const data = await r.json();
-    return data.users?.[0]?.localId || null;
-}
-
 const MAX_BODY_CHARS = 400_000;
 
 module.exports = async function handler(req, res) {
@@ -158,38 +137,7 @@ module.exports = async function handler(req, res) {
             res.end();
         };
 
-        const apiKey = process.env.GEMINI_API_KEY;
-        if (!apiKey) throw new Error("GEMINI_API_KEY not configured");
-
-        // Primary model first, then fallbacks (GEMINI_FALLBACK_MODELS, comma-separated).
-        const models = [
-            process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
-            ...(process.env.GEMINI_FALLBACK_MODELS || "gemini-2.5-flash,gemini-2.5-flash-lite").split(","),
-        ].map((m) => m.trim()).filter((m, i, all) => m && all.indexOf(m) === i);
-
-        // Transient errors (overloaded / rate limited): retry the next model.
-        const RETRYABLE = new Set([429, 500, 502, 503, 504]);
-        let response = null;
-        let model = models[0];
-        let lastError = "";
-        for (const candidate of models) {
-            model = candidate;
-            response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-                method: "POST",
-                headers: {
-                    Authorization: `Bearer ${apiKey}`,
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({ model, messages, tools: TOOLS, stream: true }),
-            });
-            if (response.ok) break;
-            const errorText = await response.text();
-            lastError = `Gemini API error (${response.status}, ${model}): ${errorText.replace(/\s+/g, " ").slice(0, 200)}`;
-            console.error("ask-ai:", lastError);
-            if (!RETRYABLE.has(response.status)) break;
-        }
-
-        if (!response.ok) throw new Error(lastError);
+        const { response, model } = await callGemini({ messages, tools: TOOLS, stream: true });
 
         sendEvent({ type: "provider", name: "gemini", model });
 

@@ -5,6 +5,7 @@ import SuccessModal from "./SuccessModal";
 import { Trash2, SquarePen } from "lucide-react";
 import { useFirestore } from "../context/FirestoreContext";
 import { parseLocalDate, toLocalDateInputValue } from "../utils/time";
+import { cleanItems } from "../utils/items";
 
 export default function ExpenseList({
   user,
@@ -64,6 +65,8 @@ export default function ExpenseList({
         category: editData.category,
         amount: Number(editData.amount),
         Date: parseLocalDate(editData.Date) || new Date(),
+        items: cleanItems(editData.items),
+        note: String(editData.note || "").trim(),
       });
       setIsEditOpen(false);
       setSuccessMessage("Data berhasil diperbarui");
@@ -86,6 +89,17 @@ export default function ExpenseList({
     });
   };
 
+  const renderDetails = (item) => {
+    const count = cleanItems(item.items).length;
+    if (!count && !item.note) return null;
+    return (
+      <div className="mt-0.5 text-xs font-normal text-slate-500 dark:text-slate-400">
+        {count > 0 && <p>{count} barang</p>}
+        {item.note && <p className="line-clamp-2 break-words">{item.note}</p>}
+      </div>
+    );
+  };
+
   const categoryOptions = useMemo(() => {
     return [
       "all",
@@ -101,11 +115,10 @@ export default function ExpenseList({
     const searchLower = searchTerm.trim().toLowerCase();
 
     return expenses.filter((item) => {
-      const titleMatch =
+      const textMatch =
         !searchLower ||
-        String(item.title || "")
-          .toLowerCase()
-          .includes(searchLower);
+        [item.title, item.note, ...cleanItems(item.items).map((row) => row.name)]
+          .some((text) => String(text || "").toLowerCase().includes(searchLower));
 
       const categoryMatch =
         activeCategoryFilter === "all" ||
@@ -124,7 +137,7 @@ export default function ExpenseList({
         (!startTs || (itemTs !== null && itemTs >= startTs)) &&
         (!endTs || (itemTs !== null && itemTs <= endTs));
 
-      return titleMatch && categoryMatch && periodMatch && dateMatch;
+      return textMatch && categoryMatch && periodMatch && dateMatch;
     });
   }, [
     expenses,
@@ -184,6 +197,9 @@ export default function ExpenseList({
     setEditData({
       ...item,
       Date: toLocalDateInputValue(item.Date),
+      items: item.items || [],
+      note: item.note || "",
+      receiptKey: item.receiptKey || "",
     });
     setIsEditOpen(true);
   };
@@ -250,7 +266,7 @@ export default function ExpenseList({
                     setSearchTerm(e.target.value);
                     setCurrentPage(1);
                   }}
-                  placeholder="Cari judul..."
+                  placeholder="Cari judul, catatan, barang..."
                   className="w-full rounded-lg border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none transition focus:border-green-700 focus:ring-2 focus:ring-green-600/20 sm:w-48"
                 />
 
@@ -327,6 +343,7 @@ export default function ExpenseList({
                         <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
                           {item.title}
                         </p>
+                        {renderDetails(item)}
                         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                           {formatDateID(item.Date)}
                         </p>
@@ -427,6 +444,7 @@ export default function ExpenseList({
                       >
                         <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-slate-100">
                           {item.title}
+                          {renderDetails(item)}
                         </td>
 
                         <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-300 whitespace-nowrap">

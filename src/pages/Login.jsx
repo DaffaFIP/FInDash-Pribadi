@@ -27,6 +27,7 @@ export default function Login() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
+  const [photoWarning, setPhotoWarning] = useState("");
 
   const location = useLocation();
   const firestore = useFirestore();
@@ -82,14 +83,17 @@ export default function Login() {
     }
   };
 
-  const handleResetAllData = async () => {
+  const handleResetAllData = async (deletePhotos) => {
     if (!deleteAllUserData) return;
-    const summary = await deleteAllUserData();
+    const summary = await deleteAllUserData({ deletePhotos });
     setIsResetOpen(false);
-    setSuccessMsg(
-      `Seluruh data berhasil dihapus (${summary.expense} pengeluaran, ${summary.income} pemasukan, ${summary.mastercategory} kategori).`
-    );
-    setShowSuccess(true);
+    const counts = `${summary.expense} pengeluaran, ${summary.income} pemasukan, ${summary.mastercategory} kategori`;
+    if (summary.photosFailed) {
+      setPhotoWarning(`Data sudah dihapus (${counts}), tetapi foto struk gagal dihapus.`);
+    } else {
+      setSuccessMsg(`Seluruh data berhasil dihapus (${counts}).`);
+      setShowSuccess(true);
+    }
   };
 
   if (user && location.pathname === "/login") {
@@ -366,6 +370,13 @@ export default function Login() {
         isOpen={showSuccess}
         onClose={() => setShowSuccess(false)}
         message={successMsg}
+      />
+
+      <SuccessModal
+        isOpen={Boolean(photoWarning)}
+        onClose={() => setPhotoWarning("")}
+        message={photoWarning}
+        warning
       />
     </div>
   );

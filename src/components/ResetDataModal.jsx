@@ -12,6 +12,7 @@ export default function ResetDataModal({
   onConfirm,
 }) {
   const [confirmInput, setConfirmInput] = useState("");
+  const [deletePhotos, setDeletePhotos] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const { modalRef, handleBackdropClick } = useModalA11y(isOpen, () => {
@@ -22,6 +23,7 @@ export default function ResetDataModal({
     if (isOpen) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setConfirmInput("");
+      setDeletePhotos(true);
       setError("");
       setSubmitting(false);
     }
@@ -39,7 +41,7 @@ export default function ResetDataModal({
     setSubmitting(true);
     setError("");
     try {
-      await onConfirm();
+      await onConfirm(deletePhotos);
     } catch (err) {
       setError(
         err?.message || "Gagal menghapus seluruh data. Silakan coba lagi."
@@ -124,6 +126,22 @@ export default function ResetDataModal({
               </li>
             </ul>
           </div>
+
+          <label className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+            <input
+              type="checkbox"
+              checked={deletePhotos}
+              onChange={(e) => setDeletePhotos(e.target.checked)}
+              disabled={submitting}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-rose-600"
+            />
+            <span>
+              Hapus juga foto struk
+              <span className="block text-xs text-slate-500 dark:text-slate-400">
+                Kosongkan jika ingin mengimpor lagi data dari Excel supaya foto tetap tersambung.
+              </span>
+            </span>
+          </label>
 
           {!isOnline && (
             <div className="rounded-xl border border-amber-300 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs font-medium text-amber-800 dark:text-amber-300">

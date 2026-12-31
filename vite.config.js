@@ -5,11 +5,11 @@ import { createRequire } from 'node:module'
 import process from 'node:process'
 import { Buffer } from 'node:buffer'
 
-// Dev-only: serve the Vercel function api/ask.js on `npm run dev`
-// (Vite otherwise answers POST /api/ask with index.html).
+// Dev-only: serve the Vercel functions in api/ on `npm run dev`
+// (Vite otherwise answers POST /api/* with index.html).
 function devApiPlugin() {
   return {
-    name: 'dev-api-ask',
+    name: 'dev-api',
     apply: 'serve',
     configureServer(server) {
       const env = loadEnv(server.config.mode, process.cwd(), '')
@@ -18,31 +18,38 @@ function devApiPlugin() {
       }
       const require = createRequire(import.meta.url)
 
-      server.middlewares.use('/api/ask', async (req, res) => {
-        // Reload on every request so edits to api/ask.js apply without restart.
-        const file = require.resolve('./api/ask.js')
-        delete require.cache[file]
-        const handler = require(file)
+      for (const name of ['ask', 'scan-receipt', 'receipts']) {
+        server.middlewares.use(`/api/${name}`, async (req, res) => {
+          // Reload on every request so edits to api/ apply without restart.
+          const file = require.resolve(`./api/${name}.js`)
+          delete require.cache[file]
+          delete require.cache[require.resolve('./api/_lib.js')]
+          delete require.cache[require.resolve('./api/_storage.js')]
+          const handler = require(file)
 
-        const chunks = []
-        for await (const chunk of req) chunks.push(chunk)
-        const raw = Buffer.concat(chunks).toString('utf8')
-        try {
-          req.body = raw ? JSON.parse(raw) : {}
-        } catch {
-          req.body = {}
-        }
+          // Vercel mengisi req.query; Connect tidak.
+          req.query = Object.fromEntries(new URLSearchParams(req.url.split('?')[1]))
 
-        res.status = (code) => {
-          res.statusCode = code
-          return res
-        }
-        res.json = (data) => {
-          res.setHeader('Content-Type', 'application/json')
-          res.end(JSON.stringify(data))
-        }
-        await handler(req, res)
-      })
+          const chunks = []
+          for await (const chunk of req) chunks.push(chunk)
+          const raw = Buffer.concat(chunks).toString('utf8')
+          try {
+            req.body = raw ? JSON.parse(raw) : {}
+          } catch {
+            req.body = {}
+          }
+
+          res.status = (code) => {
+            res.statusCode = code
+            return res
+          }
+          res.json = (data) => {
+            res.setHeader('Content-Type', 'application/json')
+            res.end(JSON.stringify(data))
+          }
+          await handler(req, res)
+        })
+      }
     },
   }
 }
@@ -54,4 +61,10 @@ export default defineConfig({
     tailwindcss(),
     devApiPlugin(),
   ],
+  server: {
+    // Foto struk hanya boleh diambil lewat /api/receipts (perlu token).
+    // Daftar ini menggantikan bawaan Vite, jadi bawaannya ditulis ulang.
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/storage/receipts/**'] },
+    watch: { ignored: ['**/storage/receipts/**'] },
+  },
 })
