@@ -48,7 +48,7 @@ export async function scanReceipt(user, image, categories) {
   } catch (err) {
     throw asTimeout(err)
   }
-  if (!res.ok || !data) throw new Error(data?.error || 'Gagal memindai struk. Coba lagi.')
+  if (!res.ok || !data) throw new Error(data?.error || 'Gagal membaca gambar. Coba lagi.')
   return data
 }
 

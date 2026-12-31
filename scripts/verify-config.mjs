@@ -167,7 +167,7 @@ try {
   assert.ok(p.startsWith('Instruksi saya ["Makan"]'));
   assert.ok(p.endsWith(fillTemplate(RECEIPT_CONTRACT, { kategori: '["Makan"]' })));
   assert.ok(p.includes('salah satu dari ["Makan"]'));
-  assert.ok(p.includes('"total": 0'));
+  assert.ok(p.includes('"orders": []'));
 
   // Kedua endpoint mengambil model dan prompt dari config
   process.env.GEMINI_MODEL = "buruk";
@@ -176,7 +176,7 @@ try {
   gemini((body) => {
     sent = body;
     if (body.model === "buruk") return new Response("{}", { status: 400 });
-    return new Response(JSON.stringify({ choices: [{ message: { content: '{"total": 5000}' } }] }));
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"source":"receipt","orders":[{"total":5000}]}' } }] }));
   });
   const scan = await run(require("../api/scan-receipt.js"), { image: "AAAA", categories: ["Makan"] });
   assert.equal(scan.statusCode, 200);
@@ -192,6 +192,30 @@ try {
 } finally {
   globalThis.fetch = realFetch;
   console.error = realError;
+}
+
+// Kunci di kontrak = kunci yang dibaca normalizeScan, dan jawaban sesuai kontrak diterima
+{
+  const { normalizeScan } = require("../api/scan-receipt.js");
+  const read = new Set();
+  const spy = (value) => new Proxy(value, {
+    get(target, key) {
+      if (typeof key === "string") read.add(key);
+      return target[key];
+    },
+  });
+  const reply = (source) => spy({ source, orders: [spy({
+    title: "Toko", total: 24000, date: "2026-12-31", category: "Makan", skip: false,
+    items: [spy({ name: "Teh", qty: 2, price: 12000 })],
+  })] });
+  const order = { title: "Toko", amount: 24000, date: "2026-12-31", category: "Makan", items: [{ name: "Teh", qty: 2, price: 12000 }], skip: false };
+  assert.deepEqual(await normalizeScan(reply("receipt"), ["Makan"]), { source: "receipt", orders: [order] });
+  assert.deepEqual(await normalizeScan(reply("online"), ["Makan"]), { source: "online", orders: [{ ...order, date: "" }] });
+  const quoted = new Set([...RECEIPT_CONTRACT.matchAll(/"(\w+)"/g)].map((match) => match[1]));
+  for (const source of ["receipt", "online"]) assert.ok(quoted.delete(source));
+  assert.deepEqual([...quoted].sort(), [...read].sort());
+  assert.ok(RECEIPT_CONTRACT.includes('"orders": []'));
+  assert.equal(await normalizeScan({ source: "receipt", orders: [] }, []), null);
 }
 
 // Prompt chat dirakit di server

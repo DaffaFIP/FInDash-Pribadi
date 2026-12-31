@@ -5,7 +5,14 @@ const MAX_IMAGE_CHARS = 4_000_000;
 const UNREADABLE = "Struk tidak terbaca. Coba foto ulang.";
 
 // Ditempel setelah prompt dari config, supaya prompt yang diedit tidak merusak parsing.
-const RECEIPT_CONTRACT = 'Format wajib (mengalahkan instruksi di atas): jawab hanya satu objek JSON berkunci "title", "total", "date" (YYYY-MM-DD atau ""), "category" (salah satu dari {{kategori}} atau ""), "items" (array {"name","qty","price"}). "total" dan "price" integer rupiah tanpa pemisah ribuan. Bila bukan struk: "total": 0, "items": [].';
+// Bentuknya harus sama dengan yang dibaca normalizeScan (dijaga verify-config.mjs).
+const RECEIPT_CONTRACT = [
+    'Format wajib (mengalahkan instruksi di atas): jawab hanya satu objek JSON {"source", "orders"}.',
+    '"source": "receipt" (struk toko) atau "online" (screenshot pesanan online).',
+    '"orders": array, satu objek per pesanan (struk toko = tepat satu), berkunci "title", "total", "date" (YYYY-MM-DD atau ""), "category" (salah satu dari {{kategori}} atau ""), "items" (array {"name", "qty", "price"}, "price" = harga satuan), "skip" (true bila dibatalkan atau belum dibayar, selain itu false).',
+    '"total" dan "price" integer rupiah tanpa pemisah ribuan.',
+    'Bila bukan struk atau pesanan, atau tidak terbaca: "orders": [].',
+].join("\n");
 
 function buildPrompt(categories, template) {
     return fillTemplate(`${template}\n\n${RECEIPT_CONTRACT}`, { kategori: JSON.stringify(categories) });
@@ -26,24 +33,31 @@ function validDate(value) {
     return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value) ? value : "";
 }
 
-// Rapikan jawaban AI. null = bukan struk.
+// Rapikan jawaban AI. null = tidak ada pesanan yang terbaca.
 async function normalizeScan(raw, categories) {
-    if (!raw || typeof raw !== "object") return null;
+    if (!Array.isArray(raw?.orders)) return null;
     const { parseAmount, cleanItems, itemsTotal } = await import("../src/utils/items.js");
+    const source = raw.source === "online" ? "online" : "receipt";
 
-    const items = cleanItems(raw.items);
-    const amount = parseAmount(raw.total) || itemsTotal(items);
-    if (!amount) return null;
+    const orders = raw.orders.map((order) => {
+        const items = cleanItems(order?.items);
+        const amount = parseAmount(order?.total) || itemsTotal(items);
+        if (!amount) return null;
 
-    const category = String(raw.category ?? "").trim().toLowerCase();
-    return {
-        title: String(raw.title ?? "").trim().slice(0, 100) || "Belanja",
-        amount,
-        date: validDate(raw.date),
-        // AI hanya melihat 50 huruf pertama; kembalikan nama kategori yang utuh.
-        category: (category && categories.find((name) => name.slice(0, 50).trim().toLowerCase() === category)) || "",
-        items,
-    };
+        const category = String(order?.category ?? "").trim().toLowerCase();
+        return {
+            title: String(order?.title ?? "").trim().slice(0, 100) || "Belanja",
+            amount,
+            // Screenshot toko online tidak memuat tanggal beli.
+            date: source === "online" ? "" : validDate(order?.date),
+            // AI hanya melihat 50 huruf pertama; kembalikan nama kategori yang utuh.
+            category: (category && categories.find((name) => name.slice(0, 50).trim().toLowerCase() === category)) || "",
+            items,
+            skip: order?.skip === true,
+        };
+    }).filter(Boolean).slice(0, 20);
+
+    return orders.length ? { source, orders } : null;
 }
 
 async function handler(req, res) {

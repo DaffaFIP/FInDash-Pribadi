@@ -16,14 +16,19 @@ Bulan ini: pemasukan Rp{{pemasukan_bulan_ini}}, pengeluaran Rp{{pengeluaran_bula
 Gunakan tool untuk memperoleh rincian transaksi, ringkasan, atau limit kategori yang diperlukan agar jawaban akurat.`;
 
 const DEFAULT_RECEIPT_PROMPT = [
-    "Baca foto struk belanja Indonesia ini. Jawab hanya dengan satu objek JSON berkunci:",
-    '- "title": nama toko atau ringkasan singkat belanja',
-    '- "total": jumlah yang benar-benar dibayar',
-    '- "date": tanggal struk format YYYY-MM-DD, atau "" bila tidak terlihat',
+    "Baca gambar belanja Indonesia ini: foto struk toko, atau screenshot daftar pesanan toko online (Shopee, Tokopedia, dll.) yang bisa berisi beberapa pesanan.",
+    'Jawab hanya dengan satu objek JSON: {"source": "receipt" atau "online", "orders": [...]}.',
+    '"source" = "receipt" untuk struk toko, "online" untuk screenshot pesanan online.',
+    '"orders" berisi satu entri per pesanan (struk toko = tepat satu entri), dengan kunci:',
+    '- "title": struk: nama toko atau ringkasan singkat belanja; pesanan online: nama produk yang dipendekkan',
+    '- "total": jumlah yang benar-benar dibayar (pada pesanan online: "Total Pesanan"), bukan harga daftar barang atau harga yang dicoret',
+    '- "date": tanggal transaksi format YYYY-MM-DD hanya bila benar-benar tertulis, selain itu "". Batas waktu seperti "nilai produk sebelum ..." dan tanggal kedaluwarsa bukan tanggal transaksi.',
     '- "category": salah satu dari {{kategori}}, atau "" bila tidak ada yang cocok',
     '- "items": array {"name", "qty", "price"} dengan "price" = harga satuan',
+    '- "skip": true bila pesanan dibatalkan atau belum dibayar, selain itu false',
+    "Untuk pesanan yang terpotong di tepi gambar, catat hanya yang terlihat; jangan menebak.",
     '"total" dan "price" wajib integer JSON polos dalam rupiah, tanpa pemisah ribuan dan tanpa teks mata uang (contoh: 12000, bukan "12.000", "12,000", atau "Rp 12000").',
-    'Jika gambar bukan struk atau tidak terbaca, jawab dengan "total": 0 dan "items": [].',
+    'Jika gambar bukan struk atau pesanan, atau tidak terbaca, jawab dengan "orders": [].',
 ].join("\n");
 
 // null = kredensial tidak ada atau rusak.

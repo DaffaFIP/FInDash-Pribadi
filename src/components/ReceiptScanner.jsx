@@ -36,7 +36,7 @@ export default function ReceiptScanner({ categories, onScanned, onBusyChange, di
       const result = await scanReceipt(auth.currentUser, image, categories);
       if (alive.current) onScanned(result, image);
     } catch (err) {
-      if (alive.current) setError(err.message || "Gagal memindai struk. Coba lagi.");
+      if (alive.current) setError(err.message || "Gagal membaca gambar. Coba lagi.");
     } finally {
       if (alive.current) {
         setBusy(false);
@@ -72,7 +72,7 @@ export default function ReceiptScanner({ categories, onScanned, onBusyChange, di
       {busy && (
         <p role="status" className="mt-2 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
           <Spinner size={16} />
-          Membaca struk...
+          Membaca gambar...
         </p>
       )}
       {error && (
