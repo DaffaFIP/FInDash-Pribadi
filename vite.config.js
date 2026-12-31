@@ -18,7 +18,7 @@ function devApiPlugin() {
       }
       const require = createRequire(import.meta.url)
 
-      for (const name of ['ask', 'scan-receipt', 'receipts', 'admin-config']) {
+      for (const name of ['ask', 'scan-receipt', 'receipts', 'admin-config', 'guest-login']) {
         server.middlewares.use(`/api/${name}`, async (req, res) => {
           // Reload on every request so edits to api/ apply without restart.
           const file = require.resolve(`./api/${name}.js`)
@@ -26,6 +26,7 @@ function devApiPlugin() {
           delete require.cache[require.resolve('./api/_lib.js')]
           delete require.cache[require.resolve('./api/_config.js')]
           delete require.cache[require.resolve('./api/_storage.js')]
+          delete require.cache[require.resolve('./api/_guest.js')]
           const handler = require(file)
 
           // Vercel mengisi req.query; Connect tidak.
@@ -60,6 +61,8 @@ export default defineConfig(({ mode }) => ({
   // Email admin untuk tampilan menu; server tetap yang menegakkan.
   define: {
     __ADMIN_EMAIL__: JSON.stringify(loadEnv(mode, process.cwd(), '').admin_email || ''),
+    // Hanya boolean: email akun demo tidak boleh ikut ke bundle.
+    __GUEST_ENABLED__: JSON.stringify(Boolean(loadEnv(mode, process.cwd(), '').test_email)),
   },
   plugins: [
     react(),

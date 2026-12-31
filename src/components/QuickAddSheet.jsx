@@ -11,6 +11,7 @@ import { auth } from "../firebase";
 import { cleanItems } from "../utils/items";
 import { toDraftOrders } from "../utils/orders";
 import { uploadReceipt } from "../utils/receipts";
+import { isGuest } from "../utils/guest";
 import { todayWIB, toLocalDateInputValue } from "../utils/time";
 
 // Dipasang hanya saat popup terbuka, jadi isiannya kosong lagi setiap dibuka.
@@ -142,8 +143,10 @@ export default function QuickAddSheet({ onClose, onSaved }) {
     }
     return save(async () => {
       // Foto diunggah sekali, dipakai semua pesanan.
-      const receiptKey = review.photo
-        ? await uploadReceipt(auth.currentUser, review.photo)
+      // Foto milik tamu memang tidak disimpan, jadi tanpa peringatan.
+      const keptPhoto = isGuest(auth.currentUser) ? null : review.photo;
+      const receiptKey = keptPhoto
+        ? await uploadReceipt(auth.currentUser, keptPhoto)
         : "";
       for (const order of selected) {
         await addExpense({
@@ -156,7 +159,7 @@ export default function QuickAddSheet({ onClose, onSaved }) {
           receiptKey,
         });
       }
-      const lostPhoto = Boolean(review.photo && !receiptKey);
+      const lostPhoto = Boolean(keptPhoto && !receiptKey);
       const message = `${selected.length} pengeluaran berhasil ditambahkan`;
       finish(lostPhoto ? `${message}, tetapi foto struk tidak tersimpan.` : message, lostPhoto);
     });
@@ -187,8 +190,9 @@ export default function QuickAddSheet({ onClose, onSaved }) {
         payload.category = category;
         payload.items = cleanItems(items);
         payload.note = note.trim();
-        payload.receiptKey = photo ? await uploadReceipt(auth.currentUser, photo) : "";
-        lostPhoto = Boolean(photo && !payload.receiptKey);
+        const keptPhoto = isGuest(auth.currentUser) ? null : photo;
+        payload.receiptKey = keptPhoto ? await uploadReceipt(auth.currentUser, keptPhoto) : "";
+        lostPhoto = Boolean(keptPhoto && !payload.receiptKey);
         await addExpense(payload);
       } else {
         await addIncome(payload);

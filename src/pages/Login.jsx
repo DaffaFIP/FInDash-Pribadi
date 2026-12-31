@@ -6,11 +6,13 @@ import {
   signOut,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithCustomToken,
 } from "firebase/auth";
 import { KeyRound, LogOut, Settings2, Trash2 } from "lucide-react";
 
 import { auth } from "../firebase";
 import { isSuperuser } from "../utils/superuser";
+import { isGuest } from "../utils/guest";
 import { useFirestore } from "../context/FirestoreContext";
 import ChangePassModal from "./ChangePassModal";
 import SuccessModal from "./SuccessModal";
@@ -18,6 +20,8 @@ import DataExportImport from "./DataExportImport";
 import MasterCategory from "./MasterCategory";
 import ResetDataModal from "../components/ResetDataModal";
 import Spinner from "../components/Spinner";
+
+/* global __GUEST_ENABLED__ */
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -97,6 +101,28 @@ export default function Login() {
             "Popup diblokir browser. Izinkan popup lalu coba lagi.",
         }[error.code] ?? "Gagal masuk dengan Google. Coba lagi."
       );
+    }
+  };
+
+  const handleGuestLogin = async () => {
+    setIsLoading(true);
+    setErrorMsg("");
+    const fallback = "Gagal masuk sebagai Test User. Coba lagi.";
+
+    try {
+      const res = await fetch("/api/guest-login", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.token) {
+        setErrorMsg(data.error || fallback);
+        return;
+      }
+      await signInWithCustomToken(auth, data.token);
+      setSuccessMsg("Berhasil masuk ke FinDash!");
+      setShowSuccess(true);
+    } catch {
+      setErrorMsg(fallback);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -259,6 +285,17 @@ export default function Login() {
             Masuk dengan Google
           </button>
 
+          {__GUEST_ENABLED__ && (
+            <button
+              type="button"
+              onClick={handleGuestLogin}
+              disabled={isLoading}
+              className="mt-3 w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#E4E6E1] dark:border-[#263530] px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:border-green-600 hover:text-green-700 dark:hover:text-green-400 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Masuk sebagai Test User
+            </button>
+          )}
+
           {errorMsg && (
             <div className="mt-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 p-3 text-center text-sm font-medium text-rose-700 dark:text-rose-300">
               {errorMsg}
@@ -305,10 +342,16 @@ export default function Login() {
                 </p>
               </div>
             </div>
+
+            {isGuest(user) && (
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Ini akun demo bersama. Jangan masukkan data pribadi.
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[#E4E6E1] dark:border-[#263530]">
-            {user.providerData.some((p) => p.providerId === "password") && (
+            {!isGuest(user) && user.providerData.some((p) => p.providerId === "password") && (
               <button
                 type="button"
                 onClick={() => setIsChangePwOpen(true)}
@@ -366,28 +409,30 @@ export default function Login() {
             onError={(msg) => setErrorMsg(msg)}
           />
 
-          <div className="border-t border-[#E4E6E1] dark:border-[#263530] pt-5">
-            <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 p-4 space-y-3">
-              <div>
-                <h3 className="text-sm font-bold text-rose-700 dark:text-rose-400">
-                  Zona Berbahaya
-                </h3>
-                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                  Menghapus seluruh catatan pengeluaran, pemasukan, dan master
-                  kategori milik akun ini secara permanen.
-                </p>
-              </div>
+          {!isGuest(user) && (
+            <div className="border-t border-[#E4E6E1] dark:border-[#263530] pt-5">
+              <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 p-4 space-y-3">
+                <div>
+                  <h3 className="text-sm font-bold text-rose-700 dark:text-rose-400">
+                    Zona Berbahaya
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                    Menghapus seluruh catatan pengeluaran, pemasukan, dan master
+                    kategori milik akun ini secara permanen.
+                  </p>
+                </div>
 
-              <button
-                type="button"
-                onClick={() => setIsResetOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2 text-xs font-semibold text-white transition"
-              >
-                <Trash2 size={15} />
-                Hapus Seluruh Data
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setIsResetOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2 text-xs font-semibold text-white transition"
+                >
+                  <Trash2 size={15} />
+                  Hapus Seluruh Data
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </section>
       </div>
 

@@ -1,5 +1,6 @@
 const { verifyFirebaseUser } = require("./_lib.js");
 const { saveReceipt, readReceipt, deleteReceipt, deleteAllReceipts } = require("./_storage.js");
+const { GUEST_UID } = require("./_guest.js");
 
 const MAX_IMAGE_CHARS = 4_000_000;
 
@@ -13,6 +14,7 @@ async function handler(req, res) {
         if (!uid) return res.status(401).json({ error: "Unauthorized" });
 
         if (req.method === "POST") {
+            if (uid === GUEST_UID) return res.status(403).json({ error: "Foto struk tidak disimpan untuk akun demo." });
             const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
             const { image } = body;
             if (!image || typeof image !== "string") return res.status(400).json({ error: "Gambar wajib diisi" });

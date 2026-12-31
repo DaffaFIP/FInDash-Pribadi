@@ -1,6 +1,7 @@
 const { verifyFirebaseUser, callGemini } = require("./_lib.js");
 const { readStored, effectiveConfig, modelList, fillTemplate } = require("./_config.js");
 const { capCategories } = require("./scan-receipt.js");
+const { takeGuestQuota, QUOTA_MESSAGE } = require("./_guest.js");
 
 const dateProperties = {
     start_date: { type: "string", description: "Tanggal awal YYYY-MM-DD, inklusif" },
@@ -135,6 +136,7 @@ async function handler(req, res) {
         const config = effectiveConfig(await readStored());
         const prompted = buildMessages(messages, body.context, config.chatPrompt);
         if (prompted.length === 1) return res.status(400).json({ error: "Messages required" });
+        if (!(await takeGuestQuota(uid))) return res.status(429).json({ error: QUOTA_MESSAGE });
 
         // SSE headers — set early, before provider attempts
         res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
@@ -181,7 +183,7 @@ async function handler(req, res) {
     } catch (err) {
         console.error("ask-ai error:", err.message, err.stack);
         try {
-            res.write(`data: ${JSON.stringify({ type: "done", content: err.message || "AI Error", reasoning: null, provider: null, model: null, fallbackError: null })}\n\n`);
+            res.write(`data: ${JSON.stringify({ type: "done", content: "Asisten AI gagal merespons. Coba lagi.", reasoning: null, provider: null, model: null, fallbackError: null })}\n\n`);
             res.end();
         } catch { /* ignore */ }
     }

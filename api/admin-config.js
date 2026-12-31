@@ -2,6 +2,7 @@
 const { getFirebaseUser } = require("./_lib.js");
 const { getDb, readStored, writeStored, effectiveConfig } = require("./_config.js");
 const { RECEIPT_CONTRACT } = require("./scan-receipt.js");
+const { GUEST_UID } = require("./_guest.js");
 
 const MAX_PROMPT_CHARS = 8000;
 const MAX_FALLBACKS = 5;
@@ -107,7 +108,7 @@ async function handler(req, res) {
         const user = await getFirebaseUser(req);
         if (!user) return res.status(401).json({ error: "Unauthorized" });
         const { isSuperuser } = await import("../src/utils/superuser.js");
-        if (!isSuperuser(user)) return res.status(403).json({ error: "Forbidden" });
+        if (user.uid === GUEST_UID || !isSuperuser(user)) return res.status(403).json({ error: "Forbidden" });
 
         const db = getDb();
         if (!db) return res.status(503).json({ error: "Isi FIREBASE_SERVICE_ACCOUNT di env server." });

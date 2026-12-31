@@ -1,5 +1,6 @@
 const { verifyFirebaseUser, callGemini } = require("./_lib.js");
 const { readStored, effectiveConfig, modelList, fillTemplate } = require("./_config.js");
+const { takeGuestQuota, QUOTA_MESSAGE } = require("./_guest.js");
 
 const MAX_IMAGE_CHARS = 4_000_000;
 const UNREADABLE = "Struk tidak terbaca. Coba foto ulang.";
@@ -76,6 +77,7 @@ async function handler(req, res) {
             : [];
 
         const config = effectiveConfig(await readStored());
+        if (!(await takeGuestQuota(uid))) return res.status(429).json({ error: QUOTA_MESSAGE });
         const { response } = await callGemini({
             messages: [{
                 role: "user",

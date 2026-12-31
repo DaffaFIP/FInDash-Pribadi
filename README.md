@@ -177,6 +177,7 @@ sequenceDiagram
 FInDash-Pribadi/
 ├── api/                                # Vercel Serverless Functions
 │   ├── ask.js                          #   Production AI endpoint (Gemini API + SSE streaming)
+│   ├── guest-login.js                  #   Test User (demo account) sign-in endpoint
 │   └── package.json                    #   Serverless function metadata
 ├── docs/                               # Architecture and Feature Specifications
 │   └── superpowers/                    #   Design docs and implementation plans
@@ -274,6 +275,12 @@ Authentication is powered by **Firebase Authentication** using email and passwor
    query(collection(db, "expense"), where("uid", "==", user.uid))
    ```
 4. **Password Updates**: Users can update their credentials in [ChangePassModal.jsx](file:///E:/FInDash-Pribadi/src/pages/ChangePassModal.jsx), which prompts for their current password, reauthenticates the user, and applies `updatePassword`.
+
+### Test User (Demo Account)
+
+The **Masuk sebagai Test User** button on the login page is enabled by the `test_email` environment variable (together with `FIREBASE_SERVICE_ACCOUNT`). Every visitor shares one demo account, limited to 20 AI requests per day across chat and receipt scanning (a single chat question can use several, up to 5), and receipt photos are not stored. To cut off existing guests, disable the `findash-guest` user in Firebase Authentication.
+
+Demo: _(isi link demo)_
 
 ---
 
