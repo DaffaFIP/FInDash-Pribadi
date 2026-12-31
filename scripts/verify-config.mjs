@@ -1,14 +1,20 @@
 import assert from "node:assert";
+import { generateKeyPairSync } from "node:crypto";
 import { createRequire } from "node:module";
-import { SUPERUSER_EMAIL, isSuperuser } from "../src/utils/superuser.js";
+import { superuserEmail, isSuperuser } from "../src/utils/superuser.js";
 
 const require = createRequire(import.meta.url);
 const { getFirebaseUser, verifyFirebaseUser } = require("../api/_lib.js");
 
 // Identitas super user
-assert.equal(SUPERUSER_EMAIL, "daffafip@gmail.com");
-assert.equal(isSuperuser({ email: "daffafip@gmail.com", emailVerified: true }), true);
-assert.equal(isSuperuser({ email: "daffafip@gmail.com", emailVerified: false }), false);
+// Tanpa env admin_email tidak ada admin
+delete process.env.admin_email;
+assert.equal(isSuperuser({ emailVerified: true }), false);
+assert.equal(isSuperuser({ email: "", emailVerified: true }), false);
+process.env.admin_email = " Admin@Example.com ";
+assert.equal(superuserEmail(), "admin@example.com");
+assert.equal(isSuperuser({ email: "admin@example.com", emailVerified: true }), true);
+assert.equal(isSuperuser({ email: "admin@example.com", emailVerified: false }), false);
 assert.equal(isSuperuser({ email: "lain@gmail.com", emailVerified: true }), false);
 assert.equal(isSuperuser(null), false);
 
@@ -27,7 +33,7 @@ try {
   assert.equal(await verifyFirebaseUser({ headers: {} }), null);
 
   // emailVerified tidak dikirim REST API = belum terverifikasi
-  lookup({ users: [{ localId: "u2", email: "daffafip@gmail.com" }] });
+  lookup({ users: [{ localId: "u2", email: "admin@example.com" }] });
   assert.equal(isSuperuser(await getFirebaseUser(reqWithToken)), false);
 
   lookup({}); // token tanpa pengguna
@@ -44,6 +50,8 @@ try {
 for (const name of ["GEMINI_MODEL", "GEMINI_FALLBACK_MODELS", "VERCEL", "FIREBASE_SERVICE_ACCOUNT", "FIRESTORE_EMULATOR_HOST"]) {
   delete process.env[name];
 }
+const { cert, deleteApp, getApps, initializeApp } = require("firebase-admin/app");
+const { getFirestore } = require("firebase-admin/firestore");
 const {
   BUILTIN_MODELS, DEFAULT_CHAT_PROMPT, DEFAULT_RECEIPT_PROMPT,
   getDb, readStored, writeStored, effectiveConfig, modelList, fillTemplate,
@@ -98,8 +106,8 @@ const waited = Date.now() - started;
 assert.ok(waited >= 2900 && waited < 5000, `batas waktu ${waited} ms`);
 
 let written;
-await writeStored({ model: "m" }, "daffafip@gmail.com", fakeDb(null, async (data) => { written = data; }));
-assert.deepEqual(written, { model: "m", updatedAt: written.updatedAt, updatedBy: "daffafip@gmail.com" });
+await writeStored({ model: "m" }, "admin@example.com", fakeDb(null, async (data) => { written = data; }));
+assert.deepEqual(written, { model: "m", updatedAt: written.updatedAt, updatedBy: "admin@example.com" });
 assert.equal(new Date(written.updatedAt).toISOString(), written.updatedAt);
 
 // Kredensial
@@ -112,7 +120,23 @@ assert.equal(getDb(), null);
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST, undefined);
 delete process.env.VERCEL;
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:1"; // tidak ada koneksi sebelum dipakai
-assert.equal(getDb().projectId, "demo-findash");
+const firstDb = getDb();
+assert.equal(firstDb.projectId, "demo-findash");
+assert.ok(!firstDb._settings.preferRest); // mode REST tidak jalan di emulator
+assert.equal(getDb(), firstDb); // app yang sama dipakai ulang
+await deleteApp(getApps()[0]);
+delete process.env.FIRESTORE_EMULATOR_HOST;
+process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({
+  project_id: "demo-findash", client_email: "tes@demo-findash.iam.gserviceaccount.com",
+  private_key: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }),
+});
+const restDb = getDb();
+assert.equal(restDb._settings.preferRest, true);
+assert.equal(getDb(), restDb);
+await deleteApp(getApps()[0]);
+getFirestore(initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) }));
+assert.ok(getDb()); // app yang Firestore-nya sudah dibuat dengan opsi lain
+await deleteApp(getApps()[0]);
 
 // Nama model kosong tidak ikut dicoba
 assert.deepEqual(modelList({ model: "", fallbackModels: ["  ", "b"] }), ["b", ...BUILTIN_MODELS]);
@@ -306,7 +330,7 @@ try {
     "models/gemini-a-image", "models/gemini-audio", "models/gemma-3", "models/imagen-4",
     "gemini-nano-banana", "gemini-omni-1", "gemini-transcribe", "gemini-robotics-er", "gemini-computer-use", "gemini-decision",
   ].map((id) => ({ id })) }));
-  const owner = { localId: "s", email: "daffafip@gmail.com", emailVerified: true };
+  const owner = { localId: "s", email: "admin@example.com", emailVerified: true };
   let doc, sets;
   const workingDb = () => ({ doc: (path) => (assert.equal(path, "appConfig/ai"), {
     get: async () => ({ data: () => doc }),
@@ -349,7 +373,7 @@ try {
     const saved = await call("PUT", JSON.stringify(full));
     assert.equal(saved.statusCode, 200);
     assert.deepEqual(saved.body.stored, full);
-    assert.equal(saved.body.updatedBy, "daffafip@gmail.com");
+    assert.equal(saved.body.updatedBy, "admin@example.com");
     assert.equal(saved.body.updatedAt, sets[0].updatedAt);
     assert.deepEqual((await call("GET")).body, saved.body);
 

@@ -416,6 +416,24 @@ GEMINI_API_KEY=AIzaSy...
 # Gemini Model Selection (default: gemini-3.5-flash-lite)
 GEMINI_MODEL=gemini-3.5-flash-lite
 
+# Firebase service account JSON on a single line (server only, never prefix with VITE_).
+# Lets the API read and save the AI master config (Firestore appConfig/ai).
+# Without it, AI uses env/built-in models and prompts, and /admin cannot load or save config.
+FIREBASE_SERVICE_ACCOUNT=
+
+# ==========================================
+# Admin and receipt photo storage
+# ==========================================
+# The only account allowed to open /admin (email must be verified). Empty = no admin.
+# Read at build time for the menu and at runtime by the API.
+admin_email=you@example.com
+
+# Cloudflare R2 (server only). Without these, photos go to storage/receipts/ locally
+# and are not stored on Vercel. Keep the bucket private: photos are served by /api/receipts.
+CLOUDFLARE_ACCOUNT_ID=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+R2_BUCKET=
 ```
 
 ---
@@ -424,7 +442,7 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 
 ### Prerequisites
 
-- **Node.js**: v18.0.0 or higher
+- **Node.js**: v22.0.0 or higher
 - **npm**: v9.0.0 or higher
 - **Firebase Project**: Firestore and Email/Password Auth enabled
 - **Google Gemini API Key**: From [Google AI Studio](https://aistudio.google.com/)

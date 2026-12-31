@@ -56,7 +56,11 @@ function devApiPlugin() {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // Email admin untuk tampilan menu; server tetap yang menegakkan.
+  define: {
+    __ADMIN_EMAIL__: JSON.stringify(loadEnv(mode, process.cwd(), '').admin_email || ''),
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -68,4 +72,4 @@ export default defineConfig({
     fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/storage/receipts/**'] },
     watch: { ignored: ['**/storage/receipts/**'] },
   },
-})
+}))

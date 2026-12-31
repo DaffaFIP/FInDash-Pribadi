@@ -1,7 +1,7 @@
 // Config AI (model dan prompt) di Firestore appConfig/ai. Gagal baca tidak boleh
 // mematikan AI: pemanggil selalu mendapat env atau bawaan di bawah.
 const { initializeApp, getApps, cert } = require("firebase-admin/app");
-const { getFirestore } = require("firebase-admin/firestore");
+const { getFirestore, initializeFirestore } = require("firebase-admin/firestore");
 
 const DOC_PATH = "appConfig/ai";
 const READ_TIMEOUT_MS = 3000;
@@ -42,7 +42,15 @@ function getDb() {
         const app = getApps()[0] || initializeApp(
             emulator ? { projectId: "demo-findash" } : { credential: cert(JSON.parse(account)) }
         );
-        return getFirestore(app);
+        // Mode REST mencari kredensial Google asli, jadi tidak bisa dipakai dengan emulator.
+        if (emulator) return getFirestore(app);
+        try {
+            // REST: tidak perlu memuat dan menyambung gRPC di fungsi serverless.
+            return initializeFirestore(app, { preferRest: true });
+        } catch {
+            // Firestore app ini sudah dibuat dengan opsi lain (mis. dev server memuat ulang file ini).
+            return getFirestore(app);
+        }
     } catch {
         // Pesan error tidak dicetak: bisa memuat potongan kredensial.
         console.error("config: FIREBASE_SERVICE_ACCOUNT tidak sah");
