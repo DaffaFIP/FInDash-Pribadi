@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function own(data) { return request.auth != null && data.uid == request.auth.uid; }
+
+    match /expense/{id} {
+      allow read: if own(resource.data);
+      allow delete: if request.auth != null && (resource == null || resource.data.uid == request.auth.uid);
+      allow create: if own(request.resource.data);
+      allow update: if own(resource.data) && own(request.resource.data);
+    }
+
+    match /income/{id} {
+      allow read: if own(resource.data);
+      allow delete: if request.auth != null && (resource == null || resource.data.uid == request.auth.uid);
+      allow create: if own(request.resource.data);
+      allow update: if own(resource.data) && own(request.resource.data);
+    }
+
+    match /mastercategory/{id} {
+      allow read: if own(resource.data);
+      allow delete: if request.auth != null && (resource == null || resource.data.uid == request.auth.uid);
+      allow create: if own(request.resource.data);
+      allow update: if own(resource.data) && own(request.resource.data);
+    }
+  }
+}

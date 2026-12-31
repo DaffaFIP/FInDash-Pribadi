@@ -2,11 +2,16 @@
 
 import { initializeApp } from "firebase/app"
 import {
+  connectFirestoreEmulator,
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
 } from "firebase/firestore"
-import { getAuth } from "firebase/auth";
+import { connectAuthEmulator, getAuth } from "firebase/auth";
+
+// `npm run dev:local`: pakai emulator di komputer ini, bukan data asli.
+const useEmulators =
+  import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === "true";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -17,7 +22,16 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-const app = initializeApp(firebaseConfig);
+const app = initializeApp(
+  useEmulators
+    ? {
+        apiKey: "demo-key",
+        authDomain: "demo-findash.firebaseapp.com", // wajib untuk popup Google
+        projectId: "demo-findash",
+        appId: "demo-app",
+      }
+    : firebaseConfig
+);
 
 // Cache IndexedDB persisten: data tampil instan dari cache saat reload, dan
 // listener yang tersambung ulang (< 30 menit) hanya ditagih untuk dokumen yang
@@ -28,3 +42,8 @@ export const db = initializeFirestore(app, {
   }),
 });
 export const auth = getAuth(app);
+
+if (useEmulators) {
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+}

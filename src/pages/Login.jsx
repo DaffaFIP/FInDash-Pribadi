@@ -4,6 +4,8 @@ import {
   signInWithEmailAndPassword,
   onAuthStateChanged,
   signOut,
+  GoogleAuthProvider,
+  signInWithPopup,
 } from "firebase/auth";
 import { KeyRound, LogOut, Trash2 } from "lucide-react";
 
@@ -68,6 +70,32 @@ export default function Login() {
       setErrorMsg(getLoginErrorMessage(error.code));
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    setErrorMsg("");
+
+    // Tanpa isLoading: Firebase baru melapor popup ditutup setelah ~8 detik,
+    // selama itu form tidak boleh terkunci.
+    try {
+      await signInWithPopup(auth, new GoogleAuthProvider());
+      setSuccessMsg("Berhasil masuk ke FinDash!");
+      setShowSuccess(true);
+    } catch (error) {
+      if (
+        error.code === "auth/popup-closed-by-user" ||
+        error.code === "auth/cancelled-popup-request"
+      ) {
+        return;
+      }
+      setErrorMsg(
+        {
+          "auth/admin-restricted-operation": "Akun ini belum terdaftar.",
+          "auth/popup-blocked":
+            "Popup diblokir browser. Izinkan popup lalu coba lagi.",
+        }[error.code] ?? "Gagal masuk dengan Google. Coba lagi."
+      );
     }
   };
 
@@ -215,6 +243,21 @@ export default function Login() {
             </button>
           </form>
 
+          <div className="my-4 flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500">
+            <span className="h-px flex-1 bg-[#E4E6E1] dark:bg-[#263530]" />
+            atau
+            <span className="h-px flex-1 bg-[#E4E6E1] dark:bg-[#263530]" />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleGoogleLogin}
+            disabled={isLoading}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#E4E6E1] dark:border-[#263530] px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:border-green-600 hover:text-green-700 dark:hover:text-green-400 transition disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Masuk dengan Google
+          </button>
+
           {errorMsg && (
             <div className="mt-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 p-3 text-center text-sm font-medium text-rose-700 dark:text-rose-300">
               {errorMsg}
@@ -264,14 +307,16 @@ export default function Login() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[#E4E6E1] dark:border-[#263530]">
-            <button
-              type="button"
-              onClick={() => setIsChangePwOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#E4E6E1] dark:border-[#263530] px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:border-green-600 hover:text-green-700 dark:hover:text-green-400 transition"
-            >
-              <KeyRound size={16} />
-              Ubah Kata Sandi
-            </button>
+            {user.providerData.some((p) => p.providerId === "password") && (
+              <button
+                type="button"
+                onClick={() => setIsChangePwOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#E4E6E1] dark:border-[#263530] px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:border-green-600 hover:text-green-700 dark:hover:text-green-400 transition"
+              >
+                <KeyRound size={16} />
+                Ubah Kata Sandi
+              </button>
+            )}
 
             <button
               type="button"

@@ -3,6 +3,14 @@
 
 // Verifikasi Firebase ID token lewat Identity Toolkit REST API (tanpa
 // firebase-admin). Lookup token gratis dan tidak memakai kuota Firestore.
+// Emulator Auth hanya untuk pengembangan lokal; di Vercel selalu Google asli.
+function identityBase() {
+    const emulator = !process.env.VERCEL && process.env.FIREBASE_AUTH_EMULATOR_HOST;
+    return emulator
+        ? `http://${emulator}/identitytoolkit.googleapis.com`
+        : "https://identitytoolkit.googleapis.com";
+}
+
 async function verifyFirebaseUser(req) {
     const header = req.headers.authorization || "";
     const token = header.startsWith("Bearer ") ? header.slice(7) : "";
@@ -12,7 +20,7 @@ async function verifyFirebaseUser(req) {
     if (!apiKey) throw new Error("FIREBASE_API_KEY not configured");
 
     const r = await fetch(
-        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+        `${identityBase()}/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
         {
             method: "POST",
             headers: { "Content-Type": "application/json" },

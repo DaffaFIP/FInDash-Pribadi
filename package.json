@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:local": "vite --mode emulator",
+    "emulators": "firebase emulators:start --project demo-findash --import=.emulator-data --export-on-exit",
+    "seed:local": "node scripts/seed-emulator.mjs",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",

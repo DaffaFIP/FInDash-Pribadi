@@ -36,6 +36,9 @@ Desktop.ini
 *.sln
 *.sw?
 
+# Data & log emulator lokal
+.emulator-data/
+
 # Firebase cache
 .firebase/
 
