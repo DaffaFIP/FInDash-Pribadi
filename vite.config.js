@@ -18,12 +18,13 @@ function devApiPlugin() {
       }
       const require = createRequire(import.meta.url)
 
-      for (const name of ['ask', 'scan-receipt', 'receipts']) {
+      for (const name of ['ask', 'scan-receipt', 'receipts', 'admin-config']) {
         server.middlewares.use(`/api/${name}`, async (req, res) => {
           // Reload on every request so edits to api/ apply without restart.
           const file = require.resolve(`./api/${name}.js`)
           delete require.cache[file]
           delete require.cache[require.resolve('./api/_lib.js')]
+          delete require.cache[require.resolve('./api/_config.js')]
           delete require.cache[require.resolve('./api/_storage.js')]
           const handler = require(file)
 

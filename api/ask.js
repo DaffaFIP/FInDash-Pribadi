@@ -1,4 +1,6 @@
 const { verifyFirebaseUser, callGemini } = require("./_lib.js");
+const { readStored, effectiveConfig, modelList, fillTemplate } = require("./_config.js");
+const { capCategories } = require("./scan-receipt.js");
 
 const dateProperties = {
     start_date: { type: "string", description: "Tanggal awal YYYY-MM-DD, inklusif" },
@@ -90,7 +92,26 @@ function streamResponse(reader, decoder, sendEvent) {
 
 const MAX_BODY_CHARS = 400_000;
 
-module.exports = async function handler(req, res) {
+// Prompt sistem dirakit dari template config; pesan system dari browser dibuang.
+// Nilai context tidak dipercaya.
+function buildMessages(messages, context, template) {
+    const { today, categories, dataRange, expenseCount, incomeCount, monthIncome, monthExpense } = context || {};
+    const number = (value) => (Number.isFinite(value) ? value : 0);
+    const content = fillTemplate(template, {
+        tanggal: typeof today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(today)
+            ? today
+            : new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10), // WIB
+        kategori: capCategories(categories).join(", ") || "belum ada",
+        rentang_data: (typeof dataRange === "string" && dataRange.slice(0, 40)) || "belum ada",
+        jumlah_pengeluaran: number(expenseCount),
+        jumlah_pemasukan: number(incomeCount),
+        pemasukan_bulan_ini: number(monthIncome),
+        pengeluaran_bulan_ini: number(monthExpense),
+    });
+    return [{ role: "system", content }, ...messages.filter((message) => message.role !== "system")];
+}
+
+async function handler(req, res) {
     // Same-origin only (frontend & API di domain Vercel yang sama) — tidak ada CORS wildcard.
     if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
@@ -110,6 +131,10 @@ module.exports = async function handler(req, res) {
         if (JSON.stringify(messages).length > MAX_BODY_CHARS) {
             return res.status(413).json({ error: "Payload too large" });
         }
+
+        const config = effectiveConfig(await readStored());
+        const prompted = buildMessages(messages, body.context, config.chatPrompt);
+        if (prompted.length === 1) return res.status(400).json({ error: "Messages required" });
 
         // SSE headers — set early, before provider attempts
         res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
@@ -137,7 +162,7 @@ module.exports = async function handler(req, res) {
             res.end();
         };
 
-        const { response, model } = await callGemini({ messages, tools: TOOLS, stream: true });
+        const { response, model } = await callGemini({ messages: prompted, tools: TOOLS, stream: true }, modelList(config));
 
         sendEvent({ type: "provider", name: "gemini", model });
 
@@ -161,3 +186,6 @@ module.exports = async function handler(req, res) {
         } catch { /* ignore */ }
     }
 };
+
+handler.buildMessages = buildMessages;
+module.exports = handler;

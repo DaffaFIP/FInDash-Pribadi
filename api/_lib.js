@@ -11,7 +11,7 @@ function identityBase() {
         : "https://identitytoolkit.googleapis.com";
 }
 
-async function verifyFirebaseUser(req) {
+async function getFirebaseUser(req) {
     const header = req.headers.authorization || "";
     const token = header.startsWith("Bearer ") ? header.slice(7) : "";
     if (!token) return null;
@@ -29,42 +29,41 @@ async function verifyFirebaseUser(req) {
     );
     if (!r.ok) return null;
     const data = await r.json();
-    return data.users?.[0]?.localId || null;
+    const user = data.users?.[0];
+    if (!user?.localId) return null;
+    return { uid: user.localId, email: user.email || "", emailVerified: user.emailVerified === true };
 }
 
-// Primary model first, then fallbacks (GEMINI_FALLBACK_MODELS, comma-separated).
-function geminiModels() {
-    return [
-        process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
-        ...(process.env.GEMINI_FALLBACK_MODELS || "gemini-2.5-flash,gemini-2.5-flash-lite").split(","),
-    ].map((m) => m.trim()).filter((m, i, all) => m && all.indexOf(m) === i);
+async function verifyFirebaseUser(req) {
+    return (await getFirebaseUser(req))?.uid || null;
 }
 
-// Transient errors (overloaded / rate limited): retry the next model.
-const RETRYABLE = new Set([429, 500, 502, 503, 504]);
-
-// Body = body chat completions tanpa `model`.
-async function callGemini(body) {
+// Body = body chat completions tanpa `model`. Model dicoba berurutan; gagal apa
+// pun (termasuk 400/404 dari salah ketik nama model) lanjut ke berikutnya.
+async function callGemini(body, models) {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) throw new Error("GEMINI_API_KEY not configured");
 
     let lastError = "";
-    for (const model of geminiModels()) {
-        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-            method: "POST",
-            headers: {
-                Authorization: `Bearer ${apiKey}`,
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ model, ...body }),
-        });
-        if (response.ok) return { response, model };
-        const errorText = await response.text();
-        lastError = `Gemini API error (${response.status}, ${model}): ${errorText.replace(/\s+/g, " ").slice(0, 200)}`;
+    for (const model of models) {
+        try {
+            const response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${apiKey}`,
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ model, ...body }),
+            });
+            if (response.ok) return { response, model };
+            const errorText = await response.text();
+            lastError = `Gemini API error (${response.status}, ${model}): ${errorText.replace(/\s+/g, " ").slice(0, 200)}`;
+        } catch (error) {
+            lastError = `Gemini API error (${model}): ${error.message}`;
+        }
         console.error("gemini:", lastError);
-        if (!RETRYABLE.has(response.status)) break;
     }
     throw new Error(lastError);
 }
 
-module.exports = { verifyFirebaseUser, geminiModels, callGemini };
+module.exports = { getFirebaseUser, verifyFirebaseUser, callGemini };

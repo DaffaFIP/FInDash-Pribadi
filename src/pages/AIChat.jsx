@@ -55,16 +55,20 @@ export default function AIChat({ user }) {
     categories: (firestore?.mastercategory.data || []).filter((item) => !item._pending),
   });
 
-  const buildSystemPrompt = (data) => {
+  // Prompt sistem dirakit di server dari nilai-nilai ini.
+  const buildContext = (data) => {
     const today = toLocalDateInputValue(todayWIB());
     const dates = [...data.expenses, ...data.incomes].map((item) => toLocalDateInputValue(item.Date)).filter(Boolean).sort();
     const total = (items) => items.filter((item) => toLocalDateInputValue(item.Date).startsWith(today.slice(0, 7))).reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    return `Kamu adalah Asisten AI Keuangan pribadi untuk aplikasi FinDash. Jawab dalam Bahasa Indonesia yang jelas, ringkas, dan profesional.
-Tanggal hari ini (WIB): ${today}. Kategori: ${data.categories.map((item) => item.name).join(", ") || "belum ada"}.
-Rentang data: ${dates.length ? `${dates[0]} sampai ${dates[dates.length - 1]}` : "belum ada"}.
-Jumlah transaksi: ${data.expenses.length} pengeluaran dan ${data.incomes.length} pemasukan.
-Bulan ini: pemasukan Rp${total(data.incomes)}, pengeluaran Rp${total(data.expenses)}.
-Gunakan tool untuk memperoleh rincian transaksi, ringkasan, atau limit kategori yang diperlukan agar jawaban akurat.`;
+    return {
+      today,
+      categories: data.categories.map((item) => item.name),
+      dataRange: dates.length ? `${dates[0]} sampai ${dates[dates.length - 1]}` : "",
+      expenseCount: data.expenses.length,
+      incomeCount: data.incomes.length,
+      monthIncome: total(data.incomes),
+      monthExpense: total(data.expenses),
+    };
   };
 
   // --- ASK AI (streaming) ---
@@ -87,8 +91,8 @@ Gunakan tool untuk memperoleh rincian transaksi, ringkasan, atau limit kategori 
     let usedModel = null;
 
     const financialData = loadUserFinancialContext();
+    const context = buildContext(financialData);
     const requestMessages = [
-      { role: "system", content: buildSystemPrompt(financialData) },
       ...messages.filter((message) => message.role === "user" || message.role === "assistant").slice(-19).map(({ role, content }) => ({ role, content })),
       { role: "user", content: userQuestion },
     ];
@@ -103,7 +107,7 @@ Gunakan tool untuk memperoleh rincian transaksi, ringkasan, atau limit kategori 
       const res = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ messages: requestMessages }),
+        body: JSON.stringify({ messages: requestMessages, context }),
       });
 
       if (!res.ok) {

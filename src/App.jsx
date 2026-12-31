@@ -18,6 +18,7 @@ import Calendar from "./pages/Calendar";
 import Analytics from "./pages/Analytics";
 import ProtectedRoute from "./pages/ProtectedRoute";
 import ErrorBoundary from "./pages/ErrorBoundary";
+import AdminConfig from "./pages/AdminConfig";
 import SuccessModal from "./pages/SuccessModal";
 import MobileBottomNav from "./components/MobileBottomNav";
 import QuickAddSheet from "./components/QuickAddSheet";
@@ -154,6 +155,7 @@ function MobileHeader({ user }) {
     "/analytics": "Analisis",
     "/ai": "Asisten AI",
     "/settings": "Pengaturan",
+    "/admin": "Master Config AI",
     "/login": "Masuk",
   };
 
@@ -307,6 +309,15 @@ export default function App() {
                   element={
                     <ProtectedRoute user={user}>
                       <Login />
+                    </ProtectedRoute>
+                  }
+                />
+
+                <Route
+                  path="/admin"
+                  element={
+                    <ProtectedRoute user={user}>
+                      <AdminConfig user={user} />
                     </ProtectedRoute>
                   }
                 />

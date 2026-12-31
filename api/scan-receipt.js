@@ -1,19 +1,14 @@
 const { verifyFirebaseUser, callGemini } = require("./_lib.js");
+const { readStored, effectiveConfig, modelList, fillTemplate } = require("./_config.js");
 
 const MAX_IMAGE_CHARS = 4_000_000;
 const UNREADABLE = "Struk tidak terbaca. Coba foto ulang.";
 
-function buildPrompt(categories) {
-    return [
-        "Baca foto struk belanja Indonesia ini. Jawab hanya dengan satu objek JSON berkunci:",
-        '- "title": nama toko atau ringkasan singkat belanja',
-        '- "total": jumlah yang benar-benar dibayar',
-        '- "date": tanggal struk format YYYY-MM-DD, atau "" bila tidak terlihat',
-        `- "category": salah satu dari ${JSON.stringify(categories)}, atau "" bila tidak ada yang cocok`,
-        '- "items": array {"name", "qty", "price"} dengan "price" = harga satuan',
-        '"total" dan "price" wajib integer JSON polos dalam rupiah, tanpa pemisah ribuan dan tanpa teks mata uang (contoh: 12000, bukan "12.000", "12,000", atau "Rp 12000").',
-        'Jika gambar bukan struk atau tidak terbaca, jawab dengan "total": 0 dan "items": [].',
-    ].join("\n");
+// Ditempel setelah prompt dari config, supaya prompt yang diedit tidak merusak parsing.
+const RECEIPT_CONTRACT = 'Format wajib (mengalahkan instruksi di atas): jawab hanya satu objek JSON berkunci "title", "total", "date" (YYYY-MM-DD atau ""), "category" (salah satu dari {{kategori}} atau ""), "items" (array {"name","qty","price"}). "total" dan "price" integer rupiah tanpa pemisah ribuan. Bila bukan struk: "total": 0, "items": [].';
+
+function buildPrompt(categories, template) {
+    return fillTemplate(`${template}\n\n${RECEIPT_CONTRACT}`, { kategori: JSON.stringify(categories) });
 }
 
 // Batasi daftar kategori yang dikirim ke AI.
@@ -66,16 +61,17 @@ async function handler(req, res) {
             ? body.categories.filter((name) => typeof name === "string" && name)
             : [];
 
+        const config = effectiveConfig(await readStored());
         const { response } = await callGemini({
             messages: [{
                 role: "user",
                 content: [
-                    { type: "text", text: buildPrompt(capCategories(categories)) },
+                    { type: "text", text: buildPrompt(capCategories(categories), config.receiptPrompt) },
                     { type: "image_url", image_url: { url: `data:image/jpeg;base64,${image}` } },
                 ],
             }],
             response_format: { type: "json_object" },
-        });
+        }, modelList(config));
         const data = await response.json();
 
         let raw = null;
@@ -94,4 +90,6 @@ async function handler(req, res) {
 
 handler.normalizeScan = normalizeScan;
 handler.capCategories = capCategories;
+handler.buildPrompt = buildPrompt;
+handler.RECEIPT_CONTRACT = RECEIPT_CONTRACT;
 module.exports = handler;

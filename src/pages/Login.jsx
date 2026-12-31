@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import {
   signInWithEmailAndPassword,
   onAuthStateChanged,
@@ -7,9 +7,10 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
 } from "firebase/auth";
-import { KeyRound, LogOut, Trash2 } from "lucide-react";
+import { KeyRound, LogOut, Settings2, Trash2 } from "lucide-react";
 
 import { auth } from "../firebase";
+import { isSuperuser } from "../utils/superuser";
 import { useFirestore } from "../context/FirestoreContext";
 import ChangePassModal from "./ChangePassModal";
 import SuccessModal from "./SuccessModal";
@@ -316,6 +317,16 @@ export default function Login() {
                 <KeyRound size={16} />
                 Ubah Kata Sandi
               </button>
+            )}
+
+            {isSuperuser(user) && (
+              <Link
+                to="/admin"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#E4E6E1] dark:border-[#263530] px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:border-green-600 hover:text-green-700 dark:hover:text-green-400 transition"
+              >
+                <Settings2 size={16} />
+                Master Config AI
+              </Link>
             )}
 
             <button
