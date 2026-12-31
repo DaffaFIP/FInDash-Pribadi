@@ -11,7 +11,6 @@ import { onAuthStateChanged } from "firebase/auth";
 import { Sparkles, Sun, Moon, Plus } from "lucide-react";
 
 import Home from "./pages/Home";
-import AddData from "./pages/AddData";
 import Login from "./pages/Login";
 import AIChat from "./pages/AIChat";
 import Calendar from "./pages/Calendar";
@@ -150,7 +149,6 @@ function MobileHeader({ user }) {
 
   const titleMap = {
     "/home": "Ringkasan",
-    "/adddata": "Tambah Data",
     "/calendar": "Kalender",
     "/analytics": "Analisis",
     "/ai": "Asisten AI",
@@ -204,9 +202,11 @@ export default function App() {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [showToast, setShowToast] = useState(false);
+  const [toastWarning, setToastWarning] = useState(false);
 
-  const handleQuickSaved = () => {
-    setToastMsg("Transaksi berhasil disimpan");
+  const handleQuickSaved = (message, warning) => {
+    setToastMsg(message);
+    setToastWarning(warning);
     setShowToast(true);
   };
 
@@ -276,15 +276,6 @@ export default function App() {
                 />
 
                 <Route
-                  path="/adddata"
-                  element={
-                    <ProtectedRoute user={user}>
-                      <AddData />
-                    </ProtectedRoute>
-                  }
-                />
-
-                <Route
                   path="/calendar"
                   element={
                     <ProtectedRoute user={user}>
@@ -330,6 +321,8 @@ export default function App() {
                     </ProtectedRoute>
                   }
                 />
+
+                <Route path="*" element={<Navigate to="/home" replace />} />
               </Routes>
             </ErrorBoundary>
           </main>
@@ -344,15 +337,17 @@ export default function App() {
           </footer>
 
           <MobileBottomNav user={user} onOpenQuickAdd={() => setQuickAddOpen(true)} />
-          <QuickAddSheet
-            isOpen={quickAddOpen}
-            onClose={() => setQuickAddOpen(false)}
-            onSaved={handleQuickSaved}
-          />
+          {quickAddOpen && (
+            <QuickAddSheet
+              onClose={() => setQuickAddOpen(false)}
+              onSaved={handleQuickSaved}
+            />
+          )}
           <SuccessModal
             isOpen={showToast}
             onClose={() => setShowToast(false)}
             message={toastMsg}
+            warning={toastWarning}
           />
         </div>
       </FirestoreProvider>

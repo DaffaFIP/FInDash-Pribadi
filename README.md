@@ -199,7 +199,6 @@ FInDash-Pribadi/
 │   ├── hooks/                          #   Custom React Hooks
 │   │   └── useModalA11y.js             #     A11y hook (Escape to close, focus trapping)
 │   ├── pages/                          #   Application Routes & Major Feature Screens
-│   │   ├── AddData.jsx                 #     Full transaction entry page (Income / Expense)
 │   │   ├── AIChat.jsx                  #     Streaming AI Financial Assistant interface
 │   │   ├── Analytics.jsx               #     Consolidated financial analysis hub
 │   │   ├── Calendar.jsx                #     WIB-aware financial calendar view
@@ -245,8 +244,7 @@ FInDash-Pribadi/
 | **User Authentication** | Email/Password login, logout, and auth state persistence via Firebase Auth | `/login` | `src/pages/Login.jsx`, `src/firebase.js`, `src/pages/ProtectedRoute.jsx` |
 | **Password Management** | Direct in-app password update dialog using Firebase credential reauthentication | Settings in `/login` | `src/pages/ChangePassModal.jsx` |
 | **Monthly Ledger Summary** | Real-time calculation of Total Expense, Total Income, and Net Balance with month navigation controls | `/home` | `src/pages/Header.jsx`, `src/context/FirestoreContext.jsx` |
-| **Add Transaction** | Full-form transaction recording supporting both Expense and Income, category picker, IDR currency masking, and date selection | `/adddata` | `src/pages/AddData.jsx`, `src/pages/SuccessModal.jsx` |
-| **Quick Add Sheet** | Mobile-first bottom drawer accessible via FAB (+) button with auto-focusing amount input and fast submit | Any screen (Mobile) | `src/components/QuickAddSheet.jsx`, `src/components/MobileBottomNav.jsx` |
+| **Quick Add Sheet** | The only place to add transactions (Income / Expense): receipt scan and photo, multi-order review, items and notes. Opened by the "Catat" button on desktop or the FAB (+) on mobile | Any screen | `src/components/QuickAddSheet.jsx`, `src/components/ReceiptScanner.jsx`, `src/components/OrderReview.jsx` |
 | **Expense Ledger** | Paginated table of expenses with full-text search, date-range filters, category filter, sorting, editing, and deletion | `/home` | `src/pages/ExpenseList.jsx`, `src/pages/EditModal.jsx`, `src/pages/DeleteModal.jsx` |
 | **Income Ledger** | Dedicated table for incoming revenue tracking with search, date filters, sorting, inline edit, and delete | `/home` | `src/pages/IncomeList.jsx` |
 | **Financial Calendar** | Monthly calendar displaying daily income/expense indicators, formatted values (`38rb`, `9.4 jt`), and day click inspect drawer | `/calendar` | `src/pages/Calendar.jsx`, `src/utils/time.js` |
@@ -270,7 +268,7 @@ FInDash-Pribadi/
 Authentication is powered by **Firebase Authentication** using email and password credentials.
 
 1. **State Persistence**: On initial load, `onAuthStateChanged` in [App.jsx](file:///E:/FInDash-Pribadi/src/App.jsx) detects existing sessions and provides the authenticated `user` object to [FirestoreProvider](file:///E:/FInDash-Pribadi/src/context/FirestoreContext.jsx).
-2. **Route Guarding**: All operational routes (`/home`, `/adddata`, `/calendar`, `/analytics`, `/ai`) are guarded by [ProtectedRoute.jsx](file:///E:/FInDash-Pribadi/src/pages/ProtectedRoute.jsx). Unauthenticated requests redirect automatically to `/login`.
+2. **Route Guarding**: All operational routes (`/home`, `/calendar`, `/analytics`, `/ai`) are guarded by [ProtectedRoute.jsx](file:///E:/FInDash-Pribadi/src/pages/ProtectedRoute.jsx). Unauthenticated requests redirect automatically to `/login`.
 3. **Data Isolation**: All Firestore queries strictly scope data using the authenticated user's unique identifier:
    ```javascript
    query(collection(db, "expense"), where("uid", "==", user.uid))
