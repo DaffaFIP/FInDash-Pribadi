@@ -2,6 +2,8 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { createRequire } from 'node:module'
+import { readdirSync, readFileSync } from 'node:fs'
+import { URL } from 'node:url'
 import process from 'node:process'
 import { Buffer } from 'node:buffer'
 
@@ -56,6 +58,21 @@ function devApiPlugin() {
   }
 }
 
+// Decoder wasm pdf.js untuk PDF hasil scan; pdf.js memuatnya lewat nama file asli.
+function pdfWasmPlugin() {
+  return {
+    name: 'pdfjs-wasm',
+    apply: 'build',
+    generateBundle() {
+      const dir = new URL('./node_modules/pdfjs-dist/wasm/', import.meta.url)
+      for (const name of readdirSync(dir)) {
+        if (!/^(jbig2|openjpeg|qcms)/.test(name)) continue
+        this.emitFile({ type: 'asset', fileName: `pdfjs-wasm/${name}`, source: readFileSync(new URL(name, dir)) })
+      }
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
   // Email admin untuk tampilan menu; server tetap yang menegakkan.
@@ -68,6 +85,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     tailwindcss(),
     devApiPlugin(),
+    pdfWasmPlugin(),
   ],
   server: {
     // Foto struk hanya boleh diambil lewat /api/receipts (perlu token).

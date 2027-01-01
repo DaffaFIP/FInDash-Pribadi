@@ -1,7 +1,12 @@
 const MAX_SIDE = 1600;
 
 // File gambar -> base64 JPEG (sisi terpanjang maks. 1600 px, kualitas 0.8).
+// PDF dirender ke JPEG juga, jadi server dan R2 hanya pernah menerima foto.
 export async function compressImage(file) {
+  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+    const { pdfToJpeg } = await import('./pdf.js')
+    return pdfToJpeg(file)
+  }
   const bitmap = await createImageBitmap(file)
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')

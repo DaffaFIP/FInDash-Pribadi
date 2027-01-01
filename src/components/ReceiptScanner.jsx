@@ -11,12 +11,13 @@ const ACTION =
   "inline-flex min-h-11 cursor-pointer items-center rounded-lg px-2 text-sm font-semibold transition hover:underline focus-within:ring-2 focus-within:ring-green-600/30 disabled:cursor-not-allowed disabled:opacity-60";
 
 function FileButton({ className, capture, disabled, onFile, children }) {
+  // Kamera hanya menghasilkan gambar; pemilih file juga menerima PDF.
   return (
     <label className={`${className} ${disabled ? "pointer-events-none opacity-60" : ""}`}>
       {children}
       <input
         type="file"
-        accept="image/*"
+        accept={capture ? "image/*" : "image/*,application/pdf"}
         capture={capture}
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -77,9 +78,9 @@ export default function ReceiptScanner({
       if (file) {
         try {
           image = await compressImage(file);
-        } catch {
+        } catch (err) {
           next = "idle";
-          throw new Error("Gambar tidak bisa dibuka. Gunakan format JPG atau PNG.");
+          throw new Error(err.friendly ? err.message : "File tidak bisa dibuka. Gunakan JPG, PNG, atau PDF.", { cause: err });
         }
         if (signal.aborted) return;
         onPhotoChange(image);
@@ -131,7 +132,7 @@ export default function ReceiptScanner({
           </FileButton>
           <FileButton className={`${BUTTON} flex`} disabled={disabled} onFile={run}>
             <ImageIcon size={16} />
-            Pilih gambar
+            Pilih file
           </FileButton>
         </div>
         {alert}
