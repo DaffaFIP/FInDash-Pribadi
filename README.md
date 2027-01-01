@@ -219,7 +219,8 @@ FInDash-Pribadi/
 │   │   ├── Login.jsx                   #     Auth screen & account profile/settings dashboard
 │   │   ├── MasterCategory.jsx          #     Category manager (CRUD with color & icons)
 │   │   ├── ProtectedRoute.jsx          #     Route authentication wrapper
-│   │   └── SuccessModal.jsx            #     Feedback dialog for successful actions
+│   │   ├── SuccessModal.jsx            #     Feedback dialog for successful actions
+│   │   └── TransactionDetailModal.jsx  #     Read-only transaction detail popup (with receipt photo)
 │   ├── utils/                          #   Utility Functions
 │   │   └── time.js                     #     WIB (UTC+7) timezone date normalizers
 │   ├── App.jsx                         #   Root component: routing, auth state, layout

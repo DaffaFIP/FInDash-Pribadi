@@ -5,8 +5,7 @@ import CategoryBudgetHint from "../components/CategoryBudgetHint";
 import { useFirestore } from "../context/FirestoreContext";
 import useModalA11y from "../hooks/useModalA11y";
 import ItemsEditor from "../components/ItemsEditor";
-import { auth } from "../firebase";
-import { fetchReceiptUrl } from "../utils/receipts";
+import ReceiptPhoto from "../components/ReceiptPhoto";
 
 function EditModalForm({
   isClosing,
@@ -27,38 +26,6 @@ function EditModalForm({
     category: editData?.category || "",
     Date: editData?.Date || null,
   }));
-
-  const [receiptUrl, setReceiptUrl] = useState("");
-  const [receiptLoading, setReceiptLoading] = useState(false);
-  const [receiptError, setReceiptError] = useState("");
-  // Blob URL dicabut saat modal dilepas, termasuk yang datang sesudahnya.
-  const blobUrl = useRef("");
-  const alive = useRef(true);
-
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-      if (blobUrl.current) URL.revokeObjectURL(blobUrl.current);
-      blobUrl.current = "";
-    };
-  }, []);
-
-  const showReceipt = async () => {
-    setReceiptLoading(true);
-    setReceiptError("");
-    try {
-      const url = await fetchReceiptUrl(auth.currentUser, editData.receiptKey);
-      if (!alive.current) return URL.revokeObjectURL(url);
-      blobUrl.current = url;
-      setReceiptUrl(url);
-    } catch (err) {
-      const timedOut = err.message.startsWith("Koneksi terlalu lama");
-      if (alive.current) setReceiptError(timedOut ? err.message : "Foto struk tidak ditemukan.");
-    } finally {
-      if (alive.current) setReceiptLoading(false);
-    }
-  };
 
   const categories = mastercategory?.data || [];
   const currentCategory = String(editData?.category || "");
@@ -240,38 +207,12 @@ function EditModalForm({
 
           {type === "expense" && (
             <>
+              {editData.receiptKey && <ReceiptPhoto receiptKey={editData.receiptKey} />}
               <ItemsEditor
                 items={editData.items || []}
                 onChange={(items) => setEditData((current) => ({ ...current, items }))}
                 amount={editData.amount}
               />
-
-              {editData.receiptKey && (
-                <div>
-                  {receiptUrl ? (
-                    <img
-                      src={receiptUrl}
-                      alt="Foto struk"
-                      className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530]"
-                    />
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={showReceipt}
-                      disabled={receiptLoading}
-                      className="flex items-center gap-2 text-sm font-semibold text-green-700 dark:text-green-400 hover:underline disabled:opacity-60"
-                    >
-                      {receiptLoading && <Spinner size={16} />}
-                      Lihat struk
-                    </button>
-                  )}
-                  {receiptError && (
-                    <p role="alert" className="mt-2 text-sm text-rose-700 dark:text-rose-400">
-                      {receiptError}
-                    </p>
-                  )}
-                </div>
-              )}
             </>
           )}
 

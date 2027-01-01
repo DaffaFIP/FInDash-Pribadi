@@ -57,7 +57,8 @@ dan `server/serviceAccountKey.json` sengaja tidak dicantumkan.
 │   │   ├── Login.jsx
 │   │   ├── MasterCategory.jsx
 │   │   ├── ProtectedRoute.jsx
-│   │   └── SuccessModal.jsx
+│   │   ├── SuccessModal.jsx
+│   │   └── TransactionDetailModal.jsx
 │   ├── utils/
 │   │   ├── budget.js
 │   │   └── time.js

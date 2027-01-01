@@ -2,24 +2,17 @@ import { useState, useMemo } from "react";
 import Header from "./Header";
 import ExpenseList from "./ExpenseList";
 import IncomeList from "./IncomeList";
-import EditModal from "./EditModal";
-import DeleteModal from "./DeleteModal";
-import SuccessModal from "./SuccessModal";
+import TransactionDetailModal from "./TransactionDetailModal";
 import CategoryBudgetBoard from "../components/CategoryBudgetBoard";
 import { useFirestore } from "../context/FirestoreContext";
-import { parseLocalDate, toLocalDateInputValue, todayWIB } from "../utils/time";
-import { cleanItems } from "../utils/items";
-import { ArrowDownLeft, ArrowUpRight, SquarePen, Trash2 } from "lucide-react";
+import { parseLocalDate, todayWIB } from "../utils/time";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 
 export default function Home({ user }) {
   const {
     expense,
     income,
     mastercategory,
-    updateExpense,
-    deleteExpense,
-    updateIncome,
-    deleteIncome,
   } = useFirestore();
   const loading = expense.loading || income.loading;
   const categories = mastercategory?.data || [];
@@ -32,74 +25,7 @@ export default function Home({ user }) {
   const [desktopTab, setDesktopTab] = useState("all"); // 'all' | 'expense' | 'income'
   const [periodMode, setPeriodMode] = useState("selectedMonth"); // 'selectedMonth' | 'all'
   const [boardCategory, setBoardCategory] = useState("");
-  const [openRow, setOpenRow] = useState(null); // mobile row showing its actions
-
-  const [isEditOpen, setIsEditOpen] = useState(false);
-  const [editType, setEditType] = useState("expense");
-  const [editData, setEditData] = useState({
-    id: "",
-    title: "",
-    category: "",
-    amount: "",
-    Date: "",
-  });
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [isSuccessOpen, setIsSuccessOpen] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
-
-  const openEditModal = (item) => {
-    setEditType(item._type);
-    setEditData({
-      ...item,
-      Date: toLocalDateInputValue(item.Date),
-      items: item.items || [],
-      receiptKey: item.receiptKey || "",
-    });
-    setIsEditOpen(true);
-  };
-
-  const handleUpdate = async () => {
-    try {
-      if (editType === "expense") {
-        await updateExpense(editData.id, {
-          title: editData.title,
-          category: editData.category,
-          amount: Number(editData.amount),
-          Date: parseLocalDate(editData.Date) || new Date(),
-          items: cleanItems(editData.items),
-        });
-      } else {
-        await updateIncome(editData.id, {
-          title: editData.title,
-          amount: Number(editData.amount),
-          Date: parseLocalDate(editData.Date) || new Date(),
-        });
-      }
-      setIsEditOpen(false);
-      setSuccessMessage("Data berhasil diperbarui");
-      setIsSuccessOpen(true);
-    } catch (err) {
-      console.log(err);
-    }
-  };
-
-  const confirmDelete = async () => {
-    if (!deleteTarget) return;
-    try {
-      if (deleteTarget.type === "expense") {
-        await deleteExpense(deleteTarget.id);
-      } else {
-        await deleteIncome(deleteTarget.id);
-      }
-      setIsDeleteOpen(false);
-      setDeleteTarget(null);
-      setSuccessMessage("Data berhasil dihapus");
-      setIsSuccessOpen(true);
-    } catch (err) {
-      console.log(err);
-    }
-  };
+  const [detailItem, setDetailItem] = useState(null); // transaksi di popup detail
 
   const handleSelectBoardCategory = (catName) => {
     setBoardCategory((prev) => (prev === catName ? "" : catName));
@@ -263,8 +189,6 @@ export default function Home({ user }) {
                 {filteredTransactions.slice(0, 15).map((item) => {
                   const isIncome = item._type === "income";
                   const rowKey = `${item._type}-${item.id}`;
-                  const isOpen = openRow === rowKey;
-                  const Row = user ? "button" : "div";
                   return (
                     <div
                       key={rowKey}
@@ -272,12 +196,10 @@ export default function Home({ user }) {
                         item._pending ? "opacity-60" : ""
                       }`}
                     >
-                      <Row
-                        {...(user && {
-                          type: "button",
-                          "aria-expanded": isOpen,
-                          onClick: () => setOpenRow(isOpen ? null : rowKey),
-                        })}
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        onClick={() => setDetailItem(item)}
                         className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-green-600"
                       >
                         <span className="flex items-center gap-3 min-w-0">
@@ -330,31 +252,7 @@ export default function Home({ user }) {
                             </span>
                           )}
                         </span>
-                      </Row>
-
-                      {user && isOpen && (
-                        <div className="px-4 pb-3 flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            aria-label="Edit"
-                            onClick={() => openEditModal(item)}
-                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] text-green-700 dark:text-green-400 transition hover:bg-green-700 hover:text-white active:scale-95"
-                          >
-                            <SquarePen size={15} />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Hapus"
-                            onClick={() => {
-                              setDeleteTarget({ id: item.id, type: item._type });
-                              setIsDeleteOpen(true);
-                            }}
-                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 transition hover:bg-rose-600 hover:text-white active:scale-95"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      )}
+                      </button>
                     </div>
                   );
                 })}
@@ -487,26 +385,9 @@ export default function Home({ user }) {
         </div>
       </div>
 
-      <EditModal
-        type={editType}
-        isOpen={isEditOpen}
-        editData={editData}
-        setEditData={setEditData}
-        setIsEditOpen={setIsEditOpen}
-        handleUpdate={handleUpdate}
-      />
-
-      <DeleteModal
-        isOpen={isDeleteOpen}
-        setIsDeleteOpen={setIsDeleteOpen}
-        confirmDelete={confirmDelete}
-      />
-
-      <SuccessModal
-        isOpen={isSuccessOpen}
-        onClose={() => setIsSuccessOpen(false)}
-        message={successMessage}
-      />
+      {detailItem && (
+        <TransactionDetailModal item={detailItem} onClose={() => setDetailItem(null)} />
+      )}
     </div>
   );
 }
