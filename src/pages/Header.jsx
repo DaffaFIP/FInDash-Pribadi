@@ -110,7 +110,7 @@ export default function Header({ selectedDate, onChangeDate }) {
       )}
 
       {/* Main Ledger Summary Card */}
-      <div className="rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-5 transition-colors">
+      <div className="rounded-2xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] p-4 md:p-5 transition-colors">
         {/* Top Row: Title + Month Selector */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E6E1] dark:border-[#263530] pb-3.5">
           <h1 className="text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -152,8 +152,8 @@ export default function Header({ selectedDate, onChangeDate }) {
           </div>
         </div>
 
-        {/* 4 Balanced KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4">
+        {/* KPI cards: below md, Saldo Bersih is the block figure and the rest are rows */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3 pt-4">
           {/* 1. Saldo Bersih */}
           <div className="rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2]/70 dark:bg-[#0C1210]/60 p-4">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -166,7 +166,7 @@ export default function Header({ selectedDate, onChangeDate }) {
               <div className="mt-2.5 h-7 w-32 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
             ) : (
               <p
-                className={`mt-2 font-mono text-xl font-bold tracking-tight tabular-nums ${
+                className={`mt-2 font-mono text-2xl md:text-xl font-bold tracking-tight tabular-nums ${
                   netBalance > 0
                     ? "text-green-700 dark:text-green-400"
                     : netBalance < 0
@@ -182,53 +182,54 @@ export default function Header({ selectedDate, onChangeDate }) {
           </div>
 
           {/* 2. Pemasukan (Teal) */}
-          <div className="rounded-xl border border-teal-200/70 dark:border-teal-900/50 bg-teal-50/50 dark:bg-teal-950/20 p-4">
-            <div className="flex items-center gap-2 text-xs font-semibold text-teal-700 dark:text-teal-400">
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-teal-100 dark:bg-teal-900/60">
+          <div className="rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2]/70 dark:bg-[#0C1210]/60 p-4 max-md:flex max-md:flex-wrap max-md:items-center max-md:justify-between max-md:gap-x-2 max-md:px-3 max-md:py-2.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-teal-100 text-teal-700 dark:bg-teal-900/60 dark:text-teal-400">
                 <ArrowDownLeft size={14} />
               </span>
               <span>Pemasukan</span>
             </div>
             {loading ? (
-              <div className="mt-2.5 h-7 w-28 animate-pulse rounded-md bg-teal-100 dark:bg-teal-900/40" />
+              <div className="h-7 w-28 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800 md:mt-2.5" />
             ) : (
-              <p className="mt-2 font-mono text-xl font-bold tracking-tight text-teal-700 dark:text-teal-300 tabular-nums">
+              <p className="ml-auto whitespace-nowrap font-mono text-xl font-bold tracking-tight text-teal-700 dark:text-teal-300 tabular-nums md:ml-0 md:mt-2">
                 +Rp {currency(totalIncome)}
               </p>
             )}
           </div>
 
           {/* 3. Pengeluaran (Rose) */}
-          <div className="rounded-xl border border-rose-200/70 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/20 p-4">
-            <div className="flex items-center gap-2 text-xs font-semibold text-rose-700 dark:text-rose-400">
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-rose-100 dark:bg-rose-900/60">
+          <div className="rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2]/70 dark:bg-[#0C1210]/60 p-4 max-md:flex max-md:flex-wrap max-md:items-center max-md:justify-between max-md:gap-x-2 max-md:px-3 max-md:py-2.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-rose-100 text-rose-700 dark:bg-rose-900/60 dark:text-rose-400">
                 <ArrowUpRight size={14} />
               </span>
               <span>Pengeluaran</span>
             </div>
             {loading ? (
-              <div className="mt-2.5 h-7 w-28 animate-pulse rounded-md bg-rose-100 dark:bg-rose-900/40" />
+              <div className="h-7 w-28 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800 md:mt-2.5" />
             ) : (
-              <p className="mt-2 font-mono text-xl font-bold tracking-tight text-rose-700 dark:text-rose-300 tabular-nums">
+              <p className="ml-auto whitespace-nowrap font-mono text-xl font-bold tracking-tight text-rose-700 dark:text-rose-300 tabular-nums md:ml-0 md:mt-2">
                 -Rp {currency(totalExpense)}
               </p>
             )}
           </div>
 
           {/* 4. Sisa Limit */}
-          <div className="rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2]/70 dark:bg-[#0C1210]/60 p-4">
+          <div className="rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-[#F7F6F2]/70 dark:bg-[#0C1210]/60 p-4 max-md:flex max-md:flex-wrap max-md:items-center max-md:justify-between max-md:gap-x-2 max-md:px-3 max-md:py-2.5">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
               <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#E8F3EC] text-green-800 dark:bg-green-950/60 dark:text-green-300">
                 <Gauge size={14} />
               </span>
               <span>Sisa Limit</span>
             </div>
+            <div className="max-md:ml-auto max-md:text-right">
             {loading ? (
-              <div className="mt-2.5 h-7 w-28 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
+              <div className="h-7 w-28 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800 md:mt-2.5" />
             ) : hasAnyLimit ? (
               <>
                 <p
-                  className={`mt-2 font-mono text-xl font-bold tracking-tight tabular-nums ${
+                  className={`whitespace-nowrap md:mt-2 font-mono text-xl font-bold tracking-tight tabular-nums ${
                     totalRemainingLimit < 0
                       ? "text-rose-600 dark:text-rose-400"
                       : "text-slate-900 dark:text-slate-100"
@@ -238,23 +239,24 @@ export default function Header({ selectedDate, onChangeDate }) {
                     ? `-Rp ${currency(Math.abs(totalRemainingLimit))}`
                     : `Rp ${currency(totalRemainingLimit)}`}
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="md:mt-1 text-xs text-slate-500 dark:text-slate-400">
                   {limitedCount} kategori berbatas
                 </p>
               </>
             ) : (
               <>
-                <p className="mt-2 text-base font-semibold text-slate-400 dark:text-slate-500">
+                <p className="md:mt-2 text-base font-semibold text-slate-400 dark:text-slate-500">
                   Belum ada limit
                 </p>
                 <Link
                   to="/settings"
-                  className="mt-1 inline-block text-xs font-semibold text-green-700 dark:text-green-400 hover:underline"
+                  className="md:mt-1 inline-block text-xs font-semibold text-green-700 dark:text-green-400 hover:underline"
                 >
                   Atur Limit →
                 </Link>
               </>
             )}
+            </div>
           </div>
         </div>
       </div>

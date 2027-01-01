@@ -27,7 +27,6 @@ export default function QuickAddSheet({ onClose, onSaved }) {
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(today);
   const [items, setItems] = useState([]);
-  const [note, setNote] = useState("");
   const [photo, setPhoto] = useState(""); // base64 JPEG foto struk
   const [scanning, setScanning] = useState(false);
   // Daftar pesanan dari screenshot (lebih dari satu): { orders, date, photo }
@@ -40,11 +39,11 @@ export default function QuickAddSheet({ onClose, onSaved }) {
 
   const reviewing = type === "expense" && review !== null;
   const shownPhoto = reviewing ? review.photo : photo;
-  const hasExtras = Boolean(scanning || photo || review || items.length > 0 || note.trim());
+  const hasExtras = Boolean(scanning || photo || review || items.length > 0);
 
   const handleClose = () => {
     if (submittingRef.current) return;
-    if (hasExtras && !window.confirm("Buang hasil scan, barang, catatan, dan foto yang belum disimpan?")) {
+    if (hasExtras && !window.confirm("Buang hasil scan, barang, dan foto yang belum disimpan?")) {
       return;
     }
     onClose();
@@ -74,7 +73,7 @@ export default function QuickAddSheet({ onClose, onSaved }) {
       next === "income" &&
       hasExtras &&
       !window.confirm(
-        "Hasil scan, daftar barang, catatan, dan foto struk tidak akan disimpan sebagai pemasukan. Pindah ke Pemasukan?"
+        "Hasil scan, daftar barang, dan foto struk tidak akan disimpan sebagai pemasukan. Pindah ke Pemasukan?"
       )
     ) {
       return;
@@ -155,7 +154,6 @@ export default function QuickAddSheet({ onClose, onSaved }) {
           category: order.category,
           Date: order.date,
           items: cleanItems(order.items),
-          note: "",
           receiptKey,
         });
       }
@@ -189,7 +187,6 @@ export default function QuickAddSheet({ onClose, onSaved }) {
       if (type === "expense") {
         payload.category = category;
         payload.items = cleanItems(items);
-        payload.note = note.trim();
         const keptPhoto = isGuest(auth.currentUser) ? null : photo;
         payload.receiptKey = keptPhoto ? await uploadReceipt(auth.currentUser, keptPhoto) : "";
         lostPhoto = Boolean(keptPhoto && !payload.receiptKey);
@@ -263,7 +260,7 @@ export default function QuickAddSheet({ onClose, onSaved }) {
               disabled={submitting}
               className={`h-11 rounded-lg text-sm font-semibold transition active:scale-95 ${
                 type === "expense"
-                  ? "bg-rose-600 text-white shadow-xs"
+                  ? "bg-white dark:bg-[#1F2B27] text-rose-700 dark:text-rose-400 shadow-xs"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
             >
@@ -275,7 +272,7 @@ export default function QuickAddSheet({ onClose, onSaved }) {
               disabled={submitting}
               className={`h-11 rounded-lg text-sm font-semibold transition active:scale-95 ${
                 type === "income"
-                  ? "bg-teal-600 text-white shadow-xs"
+                  ? "bg-white dark:bg-[#1F2B27] text-teal-700 dark:text-teal-400 shadow-xs"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
             >
@@ -448,27 +445,8 @@ export default function QuickAddSheet({ onClose, onSaved }) {
               </div>
 
               {type === "expense" && (
-                <>
-                  <ItemsEditor items={items} onChange={setItems} amount={amount} />
-                  <div>
-                    <label
-                      htmlFor="quick-add-note"
-                      className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                    >
-                      Catatan
-                    </label>
-                    <textarea
-                      id="quick-add-note"
-                      rows={2}
-                      maxLength={500}
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
-                      placeholder="cth: Belanja bulanan"
-                      className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] p-3 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/20 transition"
-                    />
-                  </div>
-            </>
-          )}
+                <ItemsEditor items={items} onChange={setItems} amount={amount} />
+              )}
 
           {/* Action Buttons */}
           <div className="pt-2 pb-2">

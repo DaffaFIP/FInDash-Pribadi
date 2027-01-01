@@ -217,13 +217,13 @@ export default function MasterCategory({ onSuccess }) {
                               {formatRupiah(limitValue)}
                             </span>
                           </span>
-                          <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                          <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
                             {limitInfo.percent}%
                           </span>
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                           <div
-                            className={`h-full rounded-full transition-all ${barColor}`}
+                            className={`h-full rounded-full transition-[width] ${barColor}`}
                             style={{
                               width: `${Math.min(100, limitInfo.percent)}%`,
                             }}
@@ -307,13 +307,13 @@ export default function MasterCategory({ onSuccess }) {
                                     ? `Melebihi ${formatRupiah(Math.abs(limitInfo.remaining))}`
                                     : `Sisa ${formatRupiah(limitInfo.remaining)}`}
                                 </span>
-                                <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                                <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
                                   {limitInfo.percent}%
                                 </span>
                               </div>
                               <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                                 <div
-                                  className={`h-full rounded-full transition-all ${barColor}`}
+                                  className={`h-full rounded-full transition-[width] ${barColor}`}
                                   style={{
                                     width: `${Math.min(100, limitInfo.percent)}%`,
                                   }}

@@ -132,7 +132,7 @@ export default function CategoryBudgetHint({
 
       <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700/70">
         <div
-          className={`h-full rounded-full transition-all duration-200 ${style.bar}`}
+          className={`h-full rounded-full transition-[width] duration-200 ${style.bar}`}
           style={{ width: `${barWidth}%` }}
         />
       </div>

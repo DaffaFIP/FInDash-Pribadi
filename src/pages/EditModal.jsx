@@ -246,25 +246,6 @@ function EditModalForm({
                 amount={editData.amount}
               />
 
-              <div>
-                <label
-                  htmlFor="edit-tx-note"
-                  className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                >
-                  Catatan
-                </label>
-                <textarea
-                  id="edit-tx-note"
-                  name="note"
-                  rows={3}
-                  maxLength={500}
-                  value={editData.note || ""}
-                  onChange={handleChange}
-                  placeholder="cth: Belanja bulanan"
-                  className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] p-3 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/30 transition"
-                />
-              </div>
-
               {editData.receiptKey && (
                 <div>
                   {receiptUrl ? (

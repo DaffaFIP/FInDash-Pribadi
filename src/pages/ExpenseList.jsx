@@ -66,7 +66,6 @@ export default function ExpenseList({
         amount: Number(editData.amount),
         Date: parseLocalDate(editData.Date) || new Date(),
         items: cleanItems(editData.items),
-        note: String(editData.note || "").trim(),
       });
       setIsEditOpen(false);
       setSuccessMessage("Data berhasil diperbarui");
@@ -91,11 +90,10 @@ export default function ExpenseList({
 
   const renderDetails = (item) => {
     const count = cleanItems(item.items).length;
-    if (!count && !item.note) return null;
+    if (!count) return null;
     return (
       <div className="mt-0.5 text-xs font-normal text-slate-500 dark:text-slate-400">
-        {count > 0 && <p>{count} barang</p>}
-        {item.note && <p className="line-clamp-2 break-words">{item.note}</p>}
+        <p>{count} barang</p>
       </div>
     );
   };
@@ -117,7 +115,7 @@ export default function ExpenseList({
     return expenses.filter((item) => {
       const textMatch =
         !searchLower ||
-        [item.title, item.note, ...cleanItems(item.items).map((row) => row.name)]
+        [item.title, ...cleanItems(item.items).map((row) => row.name)]
           .some((text) => String(text || "").toLowerCase().includes(searchLower));
 
       const categoryMatch =
@@ -198,7 +196,6 @@ export default function ExpenseList({
       ...item,
       Date: toLocalDateInputValue(item.Date),
       items: item.items || [],
-      note: item.note || "",
       receiptKey: item.receiptKey || "",
     });
     setIsEditOpen(true);
@@ -266,7 +263,8 @@ export default function ExpenseList({
                     setSearchTerm(e.target.value);
                     setCurrentPage(1);
                   }}
-                  placeholder="Cari judul, catatan, barang..."
+                  placeholder="Cari"
+                  aria-label="Cari judul atau barang pengeluaran"
                   className="w-full rounded-lg border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#141D1A] px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none transition focus:border-green-700 focus:ring-2 focus:ring-green-600/20 sm:w-48"
                 />
 

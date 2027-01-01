@@ -72,7 +72,7 @@ function DesktopTopBar({ user, onOpenQuickAdd }) {
             <span className="text-sm font-bold leading-tight text-slate-900 dark:text-slate-100">
               FinDash
             </span>
-            <span className="font-mono text-[11px] leading-tight text-slate-500 dark:text-slate-400">
+            <span className="font-mono text-xs leading-tight text-slate-500 dark:text-slate-400">
               Buku Kas Pribadi
             </span>
           </div>

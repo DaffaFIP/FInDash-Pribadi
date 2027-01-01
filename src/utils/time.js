@@ -106,3 +106,27 @@ export const toLocalDateInputValue = (val) => {
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 };
+
+const MONTHS_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+export const formatDayLabel = (d, withYear) =>
+  `${d.getDate()} ${MONTHS_ID[d.getMonth()]}${withYear ? ` ${d.getFullYear()}` : ""}`;
+
+export const formatMonthLabel = (d) => `${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}`;
+
+/** Label for the Monday–Sunday week ending on `sunday`, clipped to [min, max]. */
+export const formatWeekLabel = (sunday, min, max, withYear) => {
+  const monday = new Date(sunday);
+  monday.setDate(sunday.getDate() - 6);
+  const start = monday < min ? min : monday;
+  const end = sunday > max ? max : sunday;
+
+  if (start.getTime() === end.getTime()) return formatDayLabel(start, withYear);
+
+  const sameYear = start.getFullYear() === end.getFullYear();
+  const startLabel =
+    sameYear && start.getMonth() === end.getMonth()
+      ? start.getDate()
+      : formatDayLabel(start, withYear && !sameYear);
+  return `${startLabel} – ${formatDayLabel(end, withYear)}`;
+};

@@ -244,7 +244,7 @@ export default function Calendar() {
                         {date.getDate()}
                       </span>
                       {(hasExp || hasInc) && (
-                        <div className="mt-auto flex w-full min-w-0 flex-col gap-0 font-mono text-[9px] leading-tight tabular-nums sm:text-[10px] md:gap-0.5">
+                        <div className="mt-auto flex w-full min-w-0 flex-col gap-0 font-mono text-[11px] leading-tight tabular-nums sm:text-[11px] md:gap-0.5">
                           {hasExp && (
                             <span className="truncate text-rose-600 dark:text-rose-400 font-semibold">
                               {formatCurrencyCompact(totals.expense)}

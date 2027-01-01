@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, ImageIcon } from "lucide-react";
+import { Camera } from "lucide-react";
 import { auth } from "../firebase";
 import { compressImage, scanReceipt } from "../utils/receipts";
 import Spinner from "./Spinner";
 
 const BUTTON =
-  "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] p-3 text-sm font-semibold text-slate-700 dark:text-slate-300 transition hover:bg-slate-100 dark:hover:bg-[#1B2622] focus-within:ring-2 focus-within:ring-green-600/30";
+  "flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] p-3 text-sm font-semibold text-slate-700 dark:text-slate-300 transition hover:bg-slate-100 dark:hover:bg-[#1B2622] focus-within:ring-2 focus-within:ring-green-600/30";
 
 export default function ReceiptScanner({ categories, onScanned, onBusyChange, disabled }) {
   const [busy, setBusy] = useState(false);
@@ -49,25 +49,20 @@ export default function ReceiptScanner({ categories, onScanned, onBusyChange, di
 
   return (
     <div>
-      <div className="flex gap-2">
-        {[
-          { label: "Foto struk", Icon: Camera, capture: "environment" },
-          { label: "Pilih gambar", Icon: ImageIcon },
-        ].map(({ label, Icon, capture }) => (
-          <label key={label} className={`${BUTTON} ${inactive ? "pointer-events-none opacity-60" : ""}`}>
-            <Icon size={16} />
-            {label}
-            <input
-              type="file"
-              accept="image/*"
-              capture={capture}
-              onChange={handleFile}
-              disabled={inactive}
-              className="sr-only"
-            />
-          </label>
-        ))}
-      </div>
+      {/* Tipe tambahan itu sengaja: Chrome Android 14+ membuka photo picker tanpa opsi Kamera
+          bila accept hanya gambar. Trik tidak resmi; cadangannya ada di
+          docs/superpowers/specs/2027-01-01-input-struk-satu-tombol-design.md */}
+      <label className={`${BUTTON} ${inactive ? "pointer-events-none opacity-60" : ""}`}>
+        <Camera size={16} />
+        Scan struk
+        <input
+          type="file"
+          accept="image/*,android/allowCamera"
+          onChange={handleFile}
+          disabled={inactive}
+          className="sr-only"
+        />
+      </label>
 
       {busy && (
         <p role="status" className="mt-2 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">

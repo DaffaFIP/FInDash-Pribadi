@@ -20,14 +20,14 @@ if (!user.ok) {
   process.exit(0);
 }
 
-for (const [name, color] of [["Belanja Bulanan", "#15803D"], ["Makan", "#D97706"], ["Transport", "#2563EB"]]) {
+for (const [name, color, icon] of [["Belanja Bulanan", "#15803D", "cart-shopping"], ["Makan", "#D97706", "utensils"], ["Transport", "#2563EB", "car"]]) {
   const res = await post(
     `${DOCS}/mastercategory`,
     {
       fields: {
         name: { stringValue: name },
         color: { stringValue: color },
-        icon: { stringValue: "tag" },
+        icon: { stringValue: icon },
         limit: { integerValue: "2000000" },
         uid: { stringValue: user.data.localId },
       },

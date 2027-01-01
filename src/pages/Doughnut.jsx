@@ -271,42 +271,6 @@ export default function Doughnut({ filter: externalFilter }) {
                     </p>
                   </div>
                 </div>
-                <div key={doughnutData.map((d) => d.label + d.amount).join("|")} className="pointer-events-none absolute inset-0">
-                  {(() => {
-                    if (totalAmount === 0) return null;
-                    const cx = 140, cy = 140;
-                    const innerR = 70, outerR = 120;
-                    const midR = innerR + (outerR - innerR) / 2;
-                    const paddingAngle = 2;
-                    const N = doughnutData.length;
-                    const totalContentAngle = 360 - N * paddingAngle;
-                    let accumulated = 0;
-                    return doughnutData.map((item) => {
-                      const ratio = item.amount / totalAmount;
-                      const contentAngle = ratio * totalContentAngle;
-                      const midAngle = accumulated + contentAngle / 2;
-                      accumulated += contentAngle + paddingAngle;
-                      const iconName = categoryIcons[item.label];
-                      if (!iconName || ratio < 0.06) return null;
-                      const rad = (90 - midAngle) * (Math.PI / 180);
-                      const x = cx + midR * Math.cos(rad);
-                      const y = cy - midR * Math.sin(rad);
-                      return (
-                        <div
-                          key={item.label}
-                          className="absolute flex h-5 w-5 items-center justify-center rounded"
-                          style={{
-                            left: x,
-                            top: y,
-                            transform: "translate(-50%, -50%)",
-                          }}
-                        >
-                          <i className={`fa-solid fa-${iconName} text-white`} style={{ fontSize: 11 }} aria-hidden="true" />
-                        </div>
-                      );
-                    });
-                  })()}
-                </div>
               </>
             )}
           </div>
@@ -371,7 +335,7 @@ export default function Doughnut({ filter: externalFilter }) {
                         <p className="font-mono text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100">
                           {item.percentage}%
                         </p>
-                        <p className="font-mono text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
+                        <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
                           Rp {Number(item.amount).toLocaleString("id-ID")}
                         </p>
                       </div>
@@ -412,7 +376,7 @@ export default function Doughnut({ filter: externalFilter }) {
                         <p className="font-mono text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100">
                           {item.percentage}%
                         </p>
-                        <p className="font-mono text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
+                        <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
                           Rp {Number(item.amount).toLocaleString("id-ID")}
                         </p>
                       </div>

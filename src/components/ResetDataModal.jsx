@@ -104,7 +104,7 @@ export default function ResetDataModal({
                 <span className="block font-mono text-base font-bold tabular-nums text-rose-700 dark:text-rose-300">
                   {counts?.expense ?? 0}
                 </span>
-                <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                <span className="text-xs text-slate-600 dark:text-slate-400">
                   Pengeluaran
                 </span>
               </li>
@@ -112,7 +112,7 @@ export default function ResetDataModal({
                 <span className="block font-mono text-base font-bold tabular-nums text-rose-700 dark:text-rose-300">
                   {counts?.income ?? 0}
                 </span>
-                <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                <span className="text-xs text-slate-600 dark:text-slate-400">
                   Pemasukan
                 </span>
               </li>
@@ -120,7 +120,7 @@ export default function ResetDataModal({
                 <span className="block font-mono text-base font-bold tabular-nums text-rose-700 dark:text-rose-300">
                   {counts?.mastercategory ?? 0}
                 </span>
-                <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                <span className="text-xs text-slate-600 dark:text-slate-400">
                   Master Kategori
                 </span>
               </li>

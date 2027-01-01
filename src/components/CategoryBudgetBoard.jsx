@@ -62,7 +62,7 @@ export default function CategoryBudgetBoard({
           </h2>
           {isInteractive && limitedCategories.length > 0 && (
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Klik kategori untuk memfilter transaksi
+              Pilih kategori untuk memfilter transaksi
             </p>
           )}
         </div>
@@ -114,7 +114,7 @@ export default function CategoryBudgetBoard({
 
             const cardContent = (
               <>
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white"
@@ -129,14 +129,14 @@ export default function CategoryBudgetBoard({
                       <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
                         {item.name}
                       </p>
-                      <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      <p className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                         {Math.round(item.percent)}% terpakai
                       </p>
                     </div>
                   </div>
 
                   <span
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${badgeClass}`}
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${badgeClass}`}
                   >
                     {item.remaining < 0
                       ? `Melebihi Rp ${formatIDR(Math.abs(item.remaining))}`
@@ -146,12 +146,12 @@ export default function CategoryBudgetBoard({
 
                 <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                   <div
-                    className={`h-full rounded-full transition-all duration-300 ${barClass}`}
+                    className={`h-full rounded-full transition-[width] duration-300 ${barClass}`}
                     style={{ width: `${barWidth}%` }}
                   />
                 </div>
 
-                <p className="mt-2 text-left font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                <p className="mt-2 text-left font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                   Terpakai Rp {formatIDR(item.spent)} / Rp {formatIDR(item.limit)}
                 </p>
               </>

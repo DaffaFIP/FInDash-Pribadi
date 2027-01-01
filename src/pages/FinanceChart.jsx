@@ -13,7 +13,7 @@ import {
 
 import { useFirestore } from "../context/FirestoreContext";
 import { formatCurrencyCompact } from "../utils/budget";
-import { todayWIB } from "../utils/time";
+import { todayWIB, formatDayLabel, formatMonthLabel, formatWeekLabel } from "../utils/time";
 
 export default function FinanceChart({ filter: externalFilter }) {
   const { expense, income } = useFirestore();
@@ -137,7 +137,8 @@ export default function FinanceChart({ filter: externalFilter }) {
 
           if (!weeklyData[key]) {
             weeklyData[key] = {
-              date: sunday.toLocaleDateString("en-GB"),
+              date: formatWeekLabel(sunday, monthStart, today),
+              tooltipLabel: formatWeekLabel(sunday, monthStart, today, true),
               fullDate: new Date(sunday),
               expense: 0,
               income: 0,
@@ -154,7 +155,8 @@ export default function FinanceChart({ filter: externalFilter }) {
       const currentKey = currentSunday.getTime();
       if (!weeklyData[currentKey]) {
         weeklyData[currentKey] = {
-          date: currentSunday.toLocaleDateString("en-GB"),
+          date: formatWeekLabel(currentSunday, monthStart, today),
+          tooltipLabel: formatWeekLabel(currentSunday, monthStart, today, true),
           fullDate: new Date(currentSunday),
           expense: 0,
           income: 0,
@@ -194,7 +196,8 @@ export default function FinanceChart({ filter: externalFilter }) {
 
           if (!weeklyData[key]) {
             weeklyData[key] = {
-              date: sunday.toLocaleDateString("en-GB"),
+              date: formatWeekLabel(sunday, weekStart, today),
+              tooltipLabel: formatWeekLabel(sunday, weekStart, today, true),
               fullDate: new Date(sunday),
               expense: 0,
               income: 0,
@@ -212,7 +215,8 @@ export default function FinanceChart({ filter: externalFilter }) {
       const currentKey = currentSunday.getTime();
       if (!weeklyData[currentKey]) {
         weeklyData[currentKey] = {
-          date: currentSunday.toLocaleDateString("en-GB"),
+          date: formatWeekLabel(currentSunday, weekStart, today),
+          tooltipLabel: formatWeekLabel(currentSunday, weekStart, today, true),
           fullDate: new Date(currentSunday),
           expense: 0,
           income: 0,
@@ -236,12 +240,13 @@ export default function FinanceChart({ filter: externalFilter }) {
           if (!item.Date) return;
           const d = new Date(item.Date);
           const key = `${d.getFullYear()}-${d.getMonth()}`;
-          const monthLabel = `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+          const monthLabel = formatMonthLabel(d);
           const monthStart = new Date(d.getFullYear(), d.getMonth(), 1);
 
           if (!monthlyData[key]) {
             monthlyData[key] = {
               date: monthLabel,
+              tooltipLabel: monthLabel,
               fullDate: monthStart,
               expense: 0,
               income: 0,
@@ -268,14 +273,14 @@ export default function FinanceChart({ filter: externalFilter }) {
 
     const addAmount = (items, keyName) => {
       items.forEach((item) => {
-        const dateLabel = item.Date?.toLocaleDateString("en-GB");
         const dateKey = new Date(item.Date);
         dateKey.setHours(0, 0, 0, 0);
         const key = dateKey.getTime();
 
         if (!groupedData[key]) {
           groupedData[key] = {
-            date: dateLabel,
+            date: formatDayLabel(dateKey),
+            tooltipLabel: formatDayLabel(dateKey, true),
             fullDate: dateKey,
             expense: 0,
             income: 0,
@@ -312,15 +317,14 @@ export default function FinanceChart({ filter: externalFilter }) {
     );
   }, [filteredIncomes]);
 
-  const avgExpense = useMemo(() => {
-    const values = chartData.filter((d) => d.expense != null).map((d) => d.expense);
-    return values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
-  }, [chartData]);
-
-  const avgIncome = useMemo(() => {
-    const values = chartData.filter((d) => d.income != null).map((d) => d.income);
-    return values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
-  }, [chartData]);
+  // A trend (and an average) needs at least two buckets with data.
+  const average = (key) => {
+    const values = chartData.filter((d) => d[key] != null).map((d) => d[key]);
+    return values.length > 1 ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  };
+  const avgExpense = average("expense");
+  const avgIncome = average("income");
+  const pointCount = chartData.filter((d) => d.expense != null || d.income != null).length;
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
@@ -387,7 +391,7 @@ export default function FinanceChart({ filter: externalFilter }) {
               {item.label}
             </span>
             {!item.active && (
-              <span className="text-[10px] text-slate-400 dark:text-slate-500">
+              <span className="text-xs text-slate-400 dark:text-slate-500">
                 (disembunyikan)
               </span>
             )}
@@ -395,9 +399,11 @@ export default function FinanceChart({ filter: externalFilter }) {
           <p className={`mt-0.5 font-mono text-base sm:text-lg font-semibold tabular-nums ${item.totalClass}`}>
             Rp {currency(item.total)}
           </p>
-          <p className={`font-mono text-xs tabular-nums ${item.avgClass}`}>
-            Rata-rata: Rp {currency(item.avg)}
-          </p>
+          {item.avg != null && (
+            <p className={`font-mono text-xs tabular-nums ${item.avgClass}`}>
+              Rata-rata: Rp {currency(item.avg)}
+            </p>
+          )}
         </button>
       ))}
     </div>
@@ -465,6 +471,13 @@ export default function FinanceChart({ filter: externalFilter }) {
         </div>
         )}
 
+        {pointCount < 2 ? (
+          <div className="flex items-center justify-center py-20 text-center text-sm text-slate-500 dark:text-slate-400">
+            {pointCount === 0
+              ? "Belum ada data untuk rentang waktu yang dipilih."
+              : "Data belum cukup untuk melihat tren."}
+          </div>
+        ) : (
         <div className="w-full h-[260px] sm:h-[350px] min-h-[260px] min-w-0">
           {mounted && (
           <ResponsiveContainer
@@ -487,6 +500,7 @@ export default function FinanceChart({ filter: externalFilter }) {
 
               <Tooltip
                 formatter={(value, name) => [`Rp ${currency(value)}`, name]}
+                labelFormatter={(label, payload) => payload?.[0]?.payload.tooltipLabel ?? label}
                 contentStyle={{
                   backgroundColor: "var(--tooltip-bg)",
                   borderColor: "var(--tooltip-border)",
@@ -495,7 +509,7 @@ export default function FinanceChart({ filter: externalFilter }) {
                 }}
               />
 
-              {showExpense && (
+              {showExpense && avgExpense != null && (
                 <ReferenceLine
                   y={avgExpense}
                   stroke="#E11D48"
@@ -503,7 +517,7 @@ export default function FinanceChart({ filter: externalFilter }) {
                   strokeWidth={2}
                 />
               )}
-              {showIncome && (
+              {showIncome && avgIncome != null && (
                 <ReferenceLine
                   y={avgIncome}
                   stroke="#0D9488"
@@ -535,6 +549,7 @@ export default function FinanceChart({ filter: externalFilter }) {
           </ResponsiveContainer>
           )}
         </div>
+        )}
         </>
         )}
       </div>

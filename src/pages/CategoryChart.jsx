@@ -12,7 +12,7 @@ import {
 
 import { useFirestore } from "../context/FirestoreContext";
 import { formatCurrencyCompact } from "../utils/budget";
-import { todayWIB } from "../utils/time";
+import { todayWIB, formatDayLabel, formatMonthLabel, formatWeekLabel } from "../utils/time";
 
 export default function CategoryChart({ filter: externalFilter }) {
   const { expense, mastercategory } = useFirestore();
@@ -106,7 +106,8 @@ export default function CategoryChart({ filter: externalFilter }) {
 
         if (!weeklyData[key]) {
           weeklyData[key] = {
-            date: sunday.toLocaleDateString("en-GB"),
+            date: formatWeekLabel(sunday, monthStart, today),
+            tooltipLabel: formatWeekLabel(sunday, monthStart, today, true),
             fullDate: new Date(sunday),
           };
         }
@@ -118,7 +119,8 @@ export default function CategoryChart({ filter: externalFilter }) {
       const currentKey = currentSunday.getTime();
       if (!weeklyData[currentKey]) {
         weeklyData[currentKey] = {
-          date: currentSunday.toLocaleDateString("en-GB"),
+          date: formatWeekLabel(currentSunday, monthStart, today),
+          tooltipLabel: formatWeekLabel(currentSunday, monthStart, today, true),
           fullDate: new Date(currentSunday),
         };
       }
@@ -132,6 +134,7 @@ export default function CategoryChart({ filter: externalFilter }) {
       const rangeStart = new Date(today);
       rangeStart.setDate(today.getDate() - 30);
 
+      // Monday of the week containing rangeStart
       const weekStart = new Date(rangeStart);
       const d = weekStart.getDay();
       weekStart.setDate(weekStart.getDate() - (d === 0 ? 6 : d - 1));
@@ -150,7 +153,8 @@ export default function CategoryChart({ filter: externalFilter }) {
 
         if (!weeklyData[key]) {
           weeklyData[key] = {
-            date: sunday.toLocaleDateString("en-GB"),
+            date: formatWeekLabel(sunday, weekStart, today),
+            tooltipLabel: formatWeekLabel(sunday, weekStart, today, true),
             fullDate: new Date(sunday),
           };
         }
@@ -162,7 +166,8 @@ export default function CategoryChart({ filter: externalFilter }) {
       const currentKey = currentSunday.getTime();
       if (!weeklyData[currentKey]) {
         weeklyData[currentKey] = {
-          date: currentSunday.toLocaleDateString("en-GB"),
+          date: formatWeekLabel(currentSunday, weekStart, today),
+          tooltipLabel: formatWeekLabel(currentSunday, weekStart, today, true),
           fullDate: new Date(currentSunday),
         };
       }
@@ -179,12 +184,13 @@ export default function CategoryChart({ filter: externalFilter }) {
         const category = item.category || "Lainnya";
         const d = new Date(item.Date);
         const key = `${d.getFullYear()}-${d.getMonth()}`;
-        const monthLabel = `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+        const monthLabel = formatMonthLabel(d);
         const monthStart = new Date(d.getFullYear(), d.getMonth(), 1);
 
         if (!monthlyData[key]) {
           monthlyData[key] = {
             date: monthLabel,
+            tooltipLabel: monthLabel,
             fullDate: monthStart,
           };
         }
@@ -201,14 +207,14 @@ export default function CategoryChart({ filter: externalFilter }) {
     filteredExpenses.forEach((item) => {
       if (!item.Date) return;
       const category = item.category || "Lainnya";
-      const dateLabel = item.Date.toLocaleDateString("en-GB");
       const dateKey = new Date(item.Date);
       dateKey.setHours(0, 0, 0, 0);
       const key = dateKey.getTime();
 
       if (!groupedData[key]) {
         groupedData[key] = {
-          date: dateLabel,
+          date: formatDayLabel(dateKey),
+          tooltipLabel: formatDayLabel(dateKey, true),
           fullDate: dateKey,
         };
       }
@@ -224,7 +230,7 @@ export default function CategoryChart({ filter: externalFilter }) {
     const cats = new Set();
     chartData.forEach((d) => {
       Object.keys(d).forEach((key) => {
-        if (key !== "date" && key !== "fullDate") cats.add(key);
+        if (!["date", "tooltipLabel", "fullDate"].includes(key)) cats.add(key);
       });
     });
     return [...cats];
@@ -238,18 +244,25 @@ export default function CategoryChart({ filter: externalFilter }) {
     return result;
   }, [allCategories, hiddenCategories]);
 
-  const categoryAverages = useMemo(() => {
-    const avgs = {};
+  // A trend (and an average) needs at least two buckets with data.
+  const pointCount = chartData.filter((d) =>
+    allCategories.some((cat) => d[cat] != null)
+  ).length;
+  const hasTrend = pointCount > 1;
+
+  // Average per period with a trend, otherwise the plain total.
+  const categoryValues = useMemo(() => {
+    const result = {};
     allCategories.forEach((cat) => {
       const values = chartData
         .filter((d) => d[cat] != null)
         .map((d) => d[cat]);
-      avgs[cat] = values.length > 0
-        ? values.reduce((a, b) => a + b, 0) / values.length
-        : 0;
+      const total = values.reduce((a, b) => a + b, 0);
+      if (!hasTrend) result[cat] = total;
+      else result[cat] = values.length > 1 ? total / values.length : null;
     });
-    return avgs;
-  }, [allCategories, chartData]);
+    return result;
+  }, [allCategories, chartData, hasTrend]);
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
@@ -315,12 +328,13 @@ export default function CategoryChart({ filter: externalFilter }) {
               </div>
             )}
 
-            {chartData.length === 0 ? (
+            {pointCount === 0 ? (
               <div className="flex flex-1 items-center justify-center py-20 text-sm text-slate-500 dark:text-slate-400">
                 Belum ada data untuk rentang waktu yang dipilih.
               </div>
             ) : (
               <>
+                {hasTrend ? (
                 <div className="h-[260px] w-full sm:h-[350px] min-h-[260px] min-w-0">
                   {mounted && (
                   <ResponsiveContainer
@@ -343,6 +357,7 @@ export default function CategoryChart({ filter: externalFilter }) {
                       />
                       <Tooltip
                         formatter={(value, name) => [`Rp ${currency(value)}`, name]}
+                        labelFormatter={(label, payload) => payload?.[0]?.payload.tooltipLabel ?? label}
                         contentStyle={{
                           backgroundColor: "var(--tooltip-bg)",
                           borderColor: "var(--tooltip-border)",
@@ -366,10 +381,15 @@ export default function CategoryChart({ filter: externalFilter }) {
                   </ResponsiveContainer>
                   )}
                 </div>
+                ) : (
+                  <div className="flex flex-1 items-center justify-center py-20 text-center text-sm text-slate-500 dark:text-slate-400">
+                    Data belum cukup untuk melihat tren.
+                  </div>
+                )}
 
                 <div className="pt-4">
-                  <p className="mb-2 text-center text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    Rata-rata per periode
+                  <p className="mb-2 text-center text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {hasTrend ? "Rata-rata per periode" : "Total per kategori"}
                   </p>
                   <div className="flex flex-wrap justify-center gap-2">
                     {allCategories.map((cat) => {
@@ -385,6 +405,7 @@ export default function CategoryChart({ filter: externalFilter }) {
                             }))
                           }
                           aria-pressed={isVisible}
+                          disabled={!hasTrend}
                           className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-left transition ${
                             isVisible
                               ? "border-[#E4E6E1] dark:border-[#263530] bg-slate-50/70 dark:bg-[#1B2622]/70 opacity-100 hover:bg-slate-100 dark:hover:bg-[#1B2622]"
@@ -401,8 +422,8 @@ export default function CategoryChart({ filter: externalFilter }) {
                           >
                             {cat}
                           </span>
-                          <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
-                            {formatCurrencyCompact(categoryAverages[cat] || 0)}
+                          <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                            {categoryValues[cat] == null ? "—" : formatCurrencyCompact(categoryValues[cat])}
                           </span>
                         </button>
                       );

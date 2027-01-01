@@ -32,6 +32,7 @@ export default function Home({ user }) {
   const [desktopTab, setDesktopTab] = useState("all"); // 'all' | 'expense' | 'income'
   const [periodMode, setPeriodMode] = useState("selectedMonth"); // 'selectedMonth' | 'all'
   const [boardCategory, setBoardCategory] = useState("");
+  const [openRow, setOpenRow] = useState(null); // mobile row showing its actions
 
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editType, setEditType] = useState("expense");
@@ -53,7 +54,6 @@ export default function Home({ user }) {
       ...item,
       Date: toLocalDateInputValue(item.Date),
       items: item.items || [],
-      note: item.note || "",
       receiptKey: item.receiptKey || "",
     });
     setIsEditOpen(true);
@@ -68,7 +68,6 @@ export default function Home({ user }) {
           amount: Number(editData.amount),
           Date: parseLocalDate(editData.Date) || new Date(),
           items: cleanItems(editData.items),
-          note: String(editData.note || "").trim(),
         });
       } else {
         await updateIncome(editData.id, {
@@ -240,7 +239,7 @@ export default function Home({ user }) {
                 Riwayat Transaksi Terkini
               </h3>
               <span className="font-mono text-xs text-slate-400 dark:text-slate-500 tabular-nums">
-                {filteredTransactions.length} catatan
+                {filteredTransactions.length} transaksi
               </span>
             </div>
 
@@ -263,15 +262,25 @@ export default function Home({ user }) {
               <div className="divide-y divide-[#E4E6E1] dark:divide-[#263530]">
                 {filteredTransactions.slice(0, 15).map((item) => {
                   const isIncome = item._type === "income";
+                  const rowKey = `${item._type}-${item.id}`;
+                  const isOpen = openRow === rowKey;
+                  const Row = user ? "button" : "div";
                   return (
                     <div
-                      key={`${item._type}-${item.id}`}
-                      className={`px-4 py-3.5 transition hover:bg-[#F7F6F2]/70 dark:hover:bg-[#1B2622]/60 ${
+                      key={rowKey}
+                      className={`transition hover:bg-[#F7F6F2]/70 dark:hover:bg-[#1B2622]/60 ${
                         item._pending ? "opacity-60" : ""
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
+                      <Row
+                        {...(user && {
+                          type: "button",
+                          "aria-expanded": isOpen,
+                          onClick: () => setOpenRow(isOpen ? null : rowKey),
+                        })}
+                        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-green-600"
+                      >
+                        <span className="flex items-center gap-3 min-w-0">
                           <span
                             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                               isIncome
@@ -285,27 +294,27 @@ export default function Home({ user }) {
                               <ArrowUpRight size={18} />
                             )}
                           </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                          <span className="block min-w-0">
+                            <span className="block truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
                               {item.title || "Tanpa Judul"}
-                            </p>
-                            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                              <span>{formatDate(item.Date)}</span>
+                            </span>
+                            <span className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                              <span className="whitespace-nowrap">{formatDate(item.Date)}</span>
                               {item.category && (
                                 <>
                                   <span>•</span>
-                                  <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate max-w-[110px]">
+                                  <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-300 truncate max-w-[110px]">
                                     {item.category}
                                   </span>
                                 </>
                               )}
-                            </div>
-                          </div>
-                        </div>
+                            </span>
+                          </span>
+                        </span>
 
-                        <div className="shrink-0 text-right">
-                          <p
-                            className={`font-mono text-sm sm:text-base font-bold tabular-nums ${
+                        <span className="block shrink-0 text-right">
+                          <span
+                            className={`block font-mono text-sm sm:text-base font-bold tabular-nums ${
                               isIncome
                                 ? "text-teal-600 dark:text-teal-400"
                                 : "text-rose-600 dark:text-rose-400"
@@ -314,17 +323,17 @@ export default function Home({ user }) {
                             {isIncome
                               ? `+Rp ${currency(item.amount)}`
                               : `-Rp ${currency(item.amount)}`}
-                          </p>
+                          </span>
                           {item._pending && (
-                            <span className="text-[10px] text-amber-500 font-medium">
+                            <span className="text-xs text-amber-500 font-medium">
                               menunggu sinkronisasi
                             </span>
                           )}
-                        </div>
-                      </div>
+                        </span>
+                      </Row>
 
-                      {user && (
-                        <div className="mt-2 flex items-center justify-end gap-2">
+                      {user && isOpen && (
+                        <div className="px-4 pb-3 flex items-center justify-end gap-2">
                           <button
                             type="button"
                             aria-label="Edit"

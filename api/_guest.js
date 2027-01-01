@@ -29,9 +29,9 @@ async function ensureGuestUser(auth, email) {
 }
 
 const CATEGORIES = [
-    ["Belanja Bulanan", "#15803D"],
-    ["Makan", "#D97706"],
-    ["Transport", "#2563EB"],
+    ["Belanja Bulanan", "#15803D", "cart-shopping"],
+    ["Makan", "#D97706", "utensils"],
+    ["Transport", "#2563EB", "car"],
 ];
 
 const EXPENSES = [
@@ -55,14 +55,14 @@ async function seedIfEmpty(db, now) {
     const dateAt = (fraction) => new Date(start + Math.floor((now.getTime() - start) * fraction));
 
     const batch = db.batch();
-    CATEGORIES.forEach(([name, color], i) => {
+    CATEGORIES.forEach(([name, color, icon], i) => {
         batch.set(db.doc(`mastercategory/guest-cat-${i + 1}`),
-            { name, color, icon: "tag", limit: 2000000, uid: GUEST_UID });
+            { name, color, icon, limit: 2000000, uid: GUEST_UID });
     });
     EXPENSES.forEach(([title, amount, category], i) => {
         batch.set(db.doc(`expense/guest-exp-${i + 1}`), {
             title, amount, category, Date: dateAt((i + 1) / EXPENSES.length),
-            items: [], note: "", receiptKey: "", uid: GUEST_UID,
+            items: [], receiptKey: "", uid: GUEST_UID,
         });
     });
     batch.set(db.doc("income/guest-inc-1"),

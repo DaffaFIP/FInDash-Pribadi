@@ -366,7 +366,7 @@ export default function AIChat({ user }) {
                           {msg.content}
                         </Markdown>
                         {msg.model && (
-                          <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">
+                          <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
                             Dijawab oleh {msg.model}
                           </p>
                         )}

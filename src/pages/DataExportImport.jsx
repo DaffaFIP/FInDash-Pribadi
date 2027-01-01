@@ -43,7 +43,6 @@ export default function DataExportImport({ user, onSuccess, onError }) {
         Category: data.category || "",
         Date: toLocalDateInputValue(data.Date),
         Items: itemsToText(data.items),
-        Note: data.note || "",
         Receipt: data.receiptKey || "",
       }));
 
@@ -72,7 +71,6 @@ export default function DataExportImport({ user, onSuccess, onError }) {
             "Category",
             "Date",
             "Items",
-            "Note",
             "Receipt",
           ],
         }),
@@ -211,9 +209,6 @@ export default function DataExportImport({ user, onSuccess, onError }) {
                 uid: user.uid,
                 Date: parsedDate,
                 items: textToItems(row.Items ?? row.Barang),
-                note: String(row.Note ?? row.Catatan ?? "")
-                  .trim()
-                  .slice(0, 500),
                 receiptKey: String(row.Receipt ?? "").trim(),
               })
             );
