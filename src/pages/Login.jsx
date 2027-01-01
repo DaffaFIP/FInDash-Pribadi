@@ -1,20 +1,18 @@
 import { useState, useEffect } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import {
-  signInWithEmailAndPassword,
   onAuthStateChanged,
   signOut,
   GoogleAuthProvider,
   signInWithPopup,
   signInWithCustomToken,
 } from "firebase/auth";
-import { KeyRound, LogOut, Settings2, Trash2 } from "lucide-react";
+import { LogOut, Settings2, Trash2 } from "lucide-react";
 
 import { auth } from "../firebase";
 import { isSuperuser } from "../utils/superuser";
 import { isGuest } from "../utils/guest";
 import { useFirestore } from "../context/FirestoreContext";
-import ChangePassModal from "./ChangePassModal";
 import SuccessModal from "./SuccessModal";
 import DataExportImport from "./DataExportImport";
 import MasterCategory from "./MasterCategory";
@@ -24,15 +22,11 @@ import Spinner from "../components/Spinner";
 /* global __GUEST_ENABLED__ */
 
 export default function Login() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [isChangePwOpen, setIsChangePwOpen] = useState(false);
   const [isResetOpen, setIsResetOpen] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const [photoWarning, setPhotoWarning] = useState("");
 
@@ -44,16 +38,6 @@ export default function Login() {
   const isOnline = firestore?.isOnline ?? true;
   const deleteAllUserData = firestore?.deleteAllUserData;
 
-  const getLoginErrorMessage = (code) =>
-    ({
-      "auth/invalid-credential": "Email atau kata sandi salah.",
-      "auth/invalid-email": "Format email tidak valid.",
-      "auth/user-disabled": "Akun ini telah dinonaktifkan.",
-      "auth/user-not-found": "Email belum terdaftar.",
-      "auth/wrong-password": "Email atau kata sandi salah.",
-      "auth/too-many-requests": "Terlalu banyak percobaan. Coba lagi nanti.",
-    }[code] || "Gagal masuk. Periksa kembali email dan kata sandi Anda.");
-
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
@@ -62,27 +46,11 @@ export default function Login() {
     return () => unsubscribe();
   }, []);
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setIsLoading(true);
-    setErrorMsg("");
-
-    try {
-      await signInWithEmailAndPassword(auth, email, password);
-      setSuccessMsg("Berhasil masuk ke FinDash!");
-      setShowSuccess(true);
-    } catch (error) {
-      setErrorMsg(getLoginErrorMessage(error.code));
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const handleGoogleLogin = async () => {
     setErrorMsg("");
 
     // Tanpa isLoading: Firebase baru melapor popup ditutup setelah ~8 detik,
-    // selama itu form tidak boleh terkunci.
+    // selama itu tombol tidak boleh terkunci.
     try {
       await signInWithPopup(auth, new GoogleAuthProvider());
       setSuccessMsg("Berhasil masuk ke FinDash!");
@@ -97,6 +65,9 @@ export default function Login() {
       setErrorMsg(
         {
           "auth/admin-restricted-operation": "Akun ini belum terdaftar.",
+          "auth/user-disabled": "Akun ini telah dinonaktifkan.",
+          "auth/account-exists-with-different-credential":
+            "Email ini terdaftar dengan cara masuk lain. Hubungi developer.",
           "auth/popup-blocked":
             "Popup diblokir browser. Izinkan popup lalu coba lagi.",
         }[error.code] ?? "Gagal masuk dengan Google. Coba lagi."
@@ -168,119 +139,11 @@ export default function Login() {
             </p>
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label
-                htmlFor="email"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                placeholder="nama@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/20"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="password"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Kata Sandi
-              </label>
-              <div className="relative">
-                <input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Masukkan kata sandi"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="w-full rounded-xl border border-[#E4E6E1] dark:border-[#263530] bg-white dark:bg-[#0C1210] px-3.5 py-2.5 pr-11 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-600/20"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={
-                    showPassword
-                      ? "Sembunyikan kata sandi"
-                      : "Tampilkan kata sandi"
-                  }
-                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-green-700 dark:hover:text-green-400 transition"
-                >
-                  {showPassword ? (
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-5 w-5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
-                      />
-                    </svg>
-                  ) : (
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-5 w-5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                      />
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                      />
-                    </svg>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full rounded-xl bg-green-700 hover:bg-green-800 px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isLoading ? (
-                <span className="inline-flex items-center justify-center gap-2">
-                  <Spinner size={16} />
-                  Memproses...
-                </span>
-              ) : (
-                "Masuk"
-              )}
-            </button>
-          </form>
-
-          <div className="my-4 flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500">
-            <span className="h-px flex-1 bg-[#E4E6E1] dark:bg-[#263530]" />
-            atau
-            <span className="h-px flex-1 bg-[#E4E6E1] dark:bg-[#263530]" />
-          </div>
-
           <button
             type="button"
             onClick={handleGoogleLogin}
             disabled={isLoading}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#E4E6E1] dark:border-[#263530] px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:border-green-600 hover:text-green-700 dark:hover:text-green-400 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-green-700 hover:bg-green-800 px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Masuk dengan Google
           </button>
@@ -292,7 +155,14 @@ export default function Login() {
               disabled={isLoading}
               className="mt-3 w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#E4E6E1] dark:border-[#263530] px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:border-green-600 hover:text-green-700 dark:hover:text-green-400 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Masuk sebagai Test User
+              {isLoading ? (
+                <>
+                  <Spinner size={16} />
+                  Memproses...
+                </>
+              ) : (
+                "Masuk sebagai Test User"
+              )}
             </button>
           )}
 
@@ -351,17 +221,6 @@ export default function Login() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[#E4E6E1] dark:border-[#263530]">
-            {!isGuest(user) && user.providerData.some((p) => p.providerId === "password") && (
-              <button
-                type="button"
-                onClick={() => setIsChangePwOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#E4E6E1] dark:border-[#263530] px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:border-green-600 hover:text-green-700 dark:hover:text-green-400 transition"
-              >
-                <KeyRound size={16} />
-                Ubah Kata Sandi
-              </button>
-            )}
-
             {isSuperuser(user) && (
               <Link
                 to="/admin"
@@ -440,17 +299,6 @@ export default function Login() {
         onSuccess={(msg) => {
           setSuccessMsg(msg);
           setShowSuccess(true);
-        }}
-      />
-
-      <ChangePassModal
-        isOpen={isChangePwOpen}
-        onClose={() => setIsChangePwOpen(false)}
-        user={auth.currentUser}
-        onSuccess={(msg) => {
-          setSuccessMsg(msg);
-          setShowSuccess(true);
-          setIsChangePwOpen(false);
         }}
       />
 

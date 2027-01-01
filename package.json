@@ -13,6 +13,7 @@
     "seed:local": "node scripts/seed-emulator.mjs",
     "build": "vite build",
     "lint": "eslint .",
+    "test": "node --test",
     "preview": "vite preview",
     "migrate:category": "node scripts/migrate-category.mjs"
   },

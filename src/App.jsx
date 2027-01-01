@@ -21,6 +21,7 @@ import AdminConfig from "./pages/AdminConfig";
 import SuccessModal from "./pages/SuccessModal";
 import MobileBottomNav from "./components/MobileBottomNav";
 import QuickAddSheet from "./components/QuickAddSheet";
+import PrivacyNotice from "./components/PrivacyNotice";
 import { FirestoreProvider, useFirestore } from "./context/FirestoreContext";
 import { useTheme } from "./context/ThemeContext";
 import { auth } from "./firebase";
@@ -253,6 +254,8 @@ export default function App() {
           <MobileHeader user={user} />
 
           <StatusBanner />
+
+          <PrivacyNotice user={user} />
 
           <main className="flex-1 bg-[#F7F6F2] dark:bg-[#0C1210] pb-20 md:pb-8">
             <ErrorBoundary>

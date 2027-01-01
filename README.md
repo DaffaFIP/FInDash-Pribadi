@@ -94,7 +94,7 @@ flowchart TD
     end
 
     subgraph FirebaseServices["Google Firebase Cloud"]
-        F_AUTH["Firebase Authentication\n(Email & Password)"]
+        F_AUTH["Firebase Authentication\n(Google & Test User)"]
         F_STORE["Cloud Firestore NoSQL\n(expense, income, mastercategory)"]
     end
 
@@ -204,7 +204,6 @@ FInDash-Pribadi/
 │   │   ├── Analytics.jsx               #     Consolidated financial analysis hub
 │   │   ├── Calendar.jsx                #     WIB-aware financial calendar view
 │   │   ├── CategoryChart.jsx           #     Category expense time-series trends (Recharts)
-│   │   ├── ChangePassModal.jsx         #     User password change overlay
 │   │   ├── DataExportImport.jsx        #     Excel (.xlsx) import/export component
 │   │   ├── DeleteModal.jsx             #     Delete confirmation dialog with a11y support
 │   │   ├── Doughnut.jsx                #     10x10 proportional category breakdown grid
@@ -243,8 +242,7 @@ FInDash-Pribadi/
 
 | Feature | Description | Entry Point | Key Files |
 |---|---|---|---|
-| **User Authentication** | Email/Password login, logout, and auth state persistence via Firebase Auth | `/login` | `src/pages/Login.jsx`, `src/firebase.js`, `src/pages/ProtectedRoute.jsx` |
-| **Password Management** | Direct in-app password update dialog using Firebase credential reauthentication | Settings in `/login` | `src/pages/ChangePassModal.jsx` |
+| **User Authentication** | Google sign-in and Test User (demo) login, logout, and auth state persistence via Firebase Auth | `/login` | `src/pages/Login.jsx`, `src/firebase.js`, `src/pages/ProtectedRoute.jsx` |
 | **Monthly Ledger Summary** | Real-time calculation of Total Expense, Total Income, and Net Balance with month navigation controls | `/home` | `src/pages/Header.jsx`, `src/context/FirestoreContext.jsx` |
 | **Quick Add Sheet** | The only place to add transactions (Income / Expense): receipt scan and photo, multi-order review and items. Opened by the "Catat" button on desktop or the FAB (+) on mobile | Any screen | `src/components/QuickAddSheet.jsx`, `src/components/ReceiptScanner.jsx`, `src/components/OrderReview.jsx` |
 | **Expense Ledger** | Paginated table of expenses with full-text search, date-range filters, category filter, sorting, editing, and deletion | `/home` | `src/pages/ExpenseList.jsx`, `src/pages/EditModal.jsx`, `src/pages/DeleteModal.jsx` |
@@ -253,6 +251,8 @@ FInDash-Pribadi/
 | **Financial Trend Chart** | Comparison line chart of Expenses vs Incomes over customizable time windows (7d, 30d, thisMonth, all-time) | `/analytics` | `src/pages/FinanceChart.jsx` |
 | **Category Trend Chart** | Multi-line trend chart showing expenses per category with dynamic color association and category toggling | `/analytics` | `src/pages/CategoryChart.jsx` |
 | **Category Distribution Grid** | 10×10 visual proportional breakdown grid representing category spending percentages | `/analytics` | `src/pages/Doughnut.jsx` |
+| **Known User List** | Super admin marks signed-in accounts as "Dikenal"; needs `FIREBASE_SERVICE_ACCOUNT` | `/admin` | `src/components/UserWhitelist.jsx`, `api/admin-users.js` |
+| **Privacy Popup** | Warns users not marked "Dikenal" that the developer can read their data (not shown to Test User or the super admin) | App-wide | `src/components/PrivacyNotice.jsx`, `src/utils/privacyNotice.js` |
 | **Master Category Manager** | Create, update, and delete custom spending categories with color picker and icon presets | Settings in `/login` | `src/pages/MasterCategory.jsx`, `src/pages/EditCategory.jsx` |
 | **Excel Export & Import** | Export transactions to multi-sheet Excel file (`FinDash-Data.xlsx`) and import `.xlsx` records back into Firestore | Settings in `/login` | `src/pages/DataExportImport.jsx` |
 | **AI Financial Advisor** | Streaming conversational assistant with real-time reasoning and Markdown tables, grounded in transaction data | `/ai` | `src/pages/AIChat.jsx`, `api/ask.js` |
@@ -267,7 +267,7 @@ FInDash-Pribadi/
 
 ### Authentication Architecture
 
-Authentication is powered by **Firebase Authentication** using email and password credentials.
+Authentication is powered by **Firebase Authentication** with two sign-in methods: **Google** and the shared **Test User** demo account.
 
 1. **State Persistence**: On initial load, `onAuthStateChanged` in [App.jsx](file:///E:/FInDash-Pribadi/src/App.jsx) detects existing sessions and provides the authenticated `user` object to [FirestoreProvider](file:///E:/FInDash-Pribadi/src/context/FirestoreContext.jsx).
 2. **Route Guarding**: All operational routes (`/home`, `/calendar`, `/analytics`, `/ai`) are guarded by [ProtectedRoute.jsx](file:///E:/FInDash-Pribadi/src/pages/ProtectedRoute.jsx). Unauthenticated requests redirect automatically to `/login`.
@@ -275,7 +275,6 @@ Authentication is powered by **Firebase Authentication** using email and passwor
    ```javascript
    query(collection(db, "expense"), where("uid", "==", user.uid))
    ```
-4. **Password Updates**: Users can update their credentials in [ChangePassModal.jsx](file:///E:/FInDash-Pribadi/src/pages/ChangePassModal.jsx), which prompts for their current password, reauthenticates the user, and applies `updatePassword`.
 
 ### Test User (Demo Account)
 
@@ -424,7 +423,8 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 
 # Firebase service account JSON on a single line (server only, never prefix with VITE_).
 # Lets the API read and save the AI master config (Firestore appConfig/ai).
-# Without it, AI uses env/built-in models and prompts, and /admin cannot load or save config.
+# Without it, AI uses env/built-in models and prompts, and /admin cannot load or save config
+# or load the user list.
 FIREBASE_SERVICE_ACCOUNT=
 
 # ==========================================
@@ -450,7 +450,7 @@ R2_BUCKET=
 
 - **Node.js**: v22.0.0 or higher
 - **npm**: v9.0.0 or higher
-- **Firebase Project**: Firestore and Email/Password Auth enabled
+- **Firebase Project**: Firestore and Google sign-in (Firebase Auth) enabled
 - **Google Gemini API Key**: From [Google AI Studio](https://aistudio.google.com/)
 
 ### Step-by-Step Installation
@@ -483,6 +483,7 @@ R2_BUCKET=
 | `npm run build` | Compiles production assets into `dist/` |
 | `npm run preview` | Previews production build locally |
 | `npm run lint` | Runs ESLint analysis across the repository |
+| `npm test` | Runs the tests in `tests/` with the Node test runner |
 | `npm run migrate:category` | Executes category migration script |
 
 ---

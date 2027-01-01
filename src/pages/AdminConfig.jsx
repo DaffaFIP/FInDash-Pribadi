@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { Plus, RotateCcw, Trash2 } from "lucide-react";
 
 import Spinner from "../components/Spinner";
+import UserWhitelist from "../components/UserWhitelist";
 import { isSuperuser } from "../utils/superuser";
 
 const MAX_FALLBACKS = 5;
@@ -431,5 +432,10 @@ function ConfigForm({ user }) {
 
 export default function AdminConfig({ user }) {
   if (!isSuperuser(user)) return <Navigate to="/home" replace />;
-  return <ConfigForm user={user} />;
+  return (
+    <>
+      <ConfigForm user={user} />
+      <UserWhitelist user={user} />
+    </>
+  );
 }

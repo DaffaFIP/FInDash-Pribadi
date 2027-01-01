@@ -5,6 +5,7 @@ dan `server/serviceAccountKey.json` sengaja tidak dicantumkan.
 
 ```
 ├── api/
+│   ├── admin-users.js
 │   ├── ask.js
 │   └── package.json
 ├── docs/
@@ -28,9 +29,11 @@ dan `server/serviceAccountKey.json` sengaja tidak dicantumkan.
 │   │   ├── CategoryBudgetBoard.jsx
 │   │   ├── CategoryBudgetHint.jsx
 │   │   ├── MobileBottomNav.jsx
+│   │   ├── PrivacyNotice.jsx
 │   │   ├── QuickAddSheet.jsx
 │   │   ├── ResetDataModal.jsx
-│   │   └── Spinner.jsx
+│   │   ├── Spinner.jsx
+│   │   └── UserWhitelist.jsx
 │   ├── context/
 │   │   ├── FirestoreContext.jsx
 │   │   ├── OfflineQueue.js
@@ -42,7 +45,6 @@ dan `server/serviceAccountKey.json` sengaja tidak dicantumkan.
 │   │   ├── Analytics.jsx
 │   │   ├── Calendar.jsx
 │   │   ├── CategoryChart.jsx
-│   │   ├── ChangePassModal.jsx
 │   │   ├── DataExportImport.jsx
 │   │   ├── DeleteModal.jsx
 │   │   ├── Doughnut.jsx
@@ -61,11 +63,15 @@ dan `server/serviceAccountKey.json` sengaja tidak dicantumkan.
 │   │   └── TransactionDetailModal.jsx
 │   ├── utils/
 │   │   ├── budget.js
+│   │   ├── privacyNotice.js
 │   │   └── time.js
 │   ├── App.jsx
 │   ├── firebase.js
 │   ├── index.css
 │   └── main.jsx
+├── tests/
+│   ├── admin-users.test.js
+│   └── privacy-notice.test.js
 ├── .gitignore
 ├── eslint.config.js
 ├── FileTree.md

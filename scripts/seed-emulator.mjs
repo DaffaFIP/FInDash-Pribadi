@@ -2,8 +2,9 @@
 const AUTH = "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1";
 const DOCS = "http://127.0.0.1:8080/v1/projects/demo-findash/databases/(default)/documents";
 
-// Akun uji khusus emulator, bukan akun asli.
-const account = { email: "uji@findash.test", password: "uji-lokal-123", returnSecureToken: true };
+// Akun Google palsu khusus emulator, bukan akun asli.
+const email = "uji@findash.test";
+const idToken = JSON.stringify({ sub: "uji-google", email, email_verified: true });
 
 const post = async (url, body, headers = {}) => {
   const res = await fetch(url, {
@@ -14,8 +15,13 @@ const post = async (url, body, headers = {}) => {
   return { ok: res.ok, data: await res.json() };
 };
 
-let user = await post(`${AUTH}/accounts:signUp?key=demo-key`, account);
-if (!user.ok) {
+const user = await post(`${AUTH}/accounts:signInWithIdp?key=demo-key`, {
+  requestUri: "http://localhost",
+  postBody: `providerId=google.com&id_token=${encodeURIComponent(idToken)}`,
+  returnSecureToken: true,
+});
+if (!user.ok) throw new Error(JSON.stringify(user.data));
+if (!user.data.isNewUser) {
   console.log("Akun uji sudah ada, data tidak ditambah lagi.");
   process.exit(0);
 }
@@ -36,4 +42,4 @@ for (const [name, color, icon] of [["Belanja Bulanan", "#15803D", "cart-shopping
   );
   if (!res.ok) throw new Error(JSON.stringify(res.data));
 }
-console.log(`Siap. Masuk dengan ${account.email} (sandi ada di scripts/seed-emulator.mjs).`);
+console.log(`Siap. Masuk lewat tombol Google, pilih ${email}.`);
