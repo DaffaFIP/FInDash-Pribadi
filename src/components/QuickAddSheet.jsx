@@ -10,9 +10,21 @@ import ReceiptScanner from "./ReceiptScanner";
 import { auth } from "../firebase";
 import { cleanItems } from "../utils/items";
 import { toDraftOrders } from "../utils/orders";
+import { mergeScan } from "../utils/scanMerge";
 import { uploadReceipt } from "../utils/receipts";
 import { isGuest } from "../utils/guest";
 import { todayWIB, toLocalDateInputValue } from "../utils/time";
+
+const FIELD_LABELS = {
+  title: "judul",
+  amount: "nominal",
+  category: "kategori",
+  date: "tanggal",
+  items: "daftar barang",
+};
+
+const PHOTO_FAILED =
+  "Foto gagal disimpan, jadi transaksi belum dicatat. Coba lagi, atau hapus foto untuk menyimpan tanpa foto.";
 
 // Dipasang hanya saat popup terbuka, jadi isiannya kosong lagi setiap dibuka.
 export default function QuickAddSheet({ onClose, onSaved }) {
@@ -29,16 +41,20 @@ export default function QuickAddSheet({ onClose, onSaved }) {
   const [items, setItems] = useState([]);
   const [photo, setPhoto] = useState(""); // base64 JPEG foto struk
   const [scanning, setScanning] = useState(false);
-  // Daftar pesanan dari screenshot (lebih dari satu): { orders, date, photo }
+  // Nilai yang diisi aplikasi, bukan diketik pengguna: boleh diganti hasil scan.
+  const [autoFill, setAutoFill] = useState({ date: today });
+  const [kept, setKept] = useState([]); // kolom isian tangan yang berbeda dari hasil scan
+  // Daftar pesanan dari screenshot (lebih dari satu): { orders, date }
   const [review, setReview] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState("");
 
   const amountInputRef = useRef(null);
+  const formRef = useRef(null);
+  const guest = isGuest(auth.currentUser);
 
   const reviewing = type === "expense" && review !== null;
-  const shownPhoto = reviewing ? review.photo : photo;
   const hasExtras = Boolean(scanning || photo || review || items.length > 0);
 
   const handleClose = () => {
@@ -80,10 +96,24 @@ export default function QuickAddSheet({ onClose, onSaved }) {
     }
     setType(next);
     setCategory("");
+    setKept([]);
     setErrorMsg("");
   };
 
-  const handleScanned = (result, image) => {
+  const fillForm = (values) => {
+    setTitle(values.title);
+    setAmount(String(values.amount));
+    setCategory(values.category);
+    setDate(values.date);
+    setItems(values.items);
+  };
+
+  const handlePhotoChange = (image) => {
+    setPhoto(image);
+    setKept([]);
+  };
+
+  const handleScanned = (result) => {
     setErrorMsg("");
     const [order] = result.orders;
     // Satu pesanan yang batal / belum bayar tetap lewat daftar (tidak dicentang).
@@ -91,22 +121,43 @@ export default function QuickAddSheet({ onClose, onSaved }) {
       setReview({
         orders: toDraftOrders(result.orders, today, expense.data),
         date: today,
-        photo: image,
       });
       return;
     }
-    setPhoto(image);
-    setTitle(order.title);
-    setAmount(String(order.amount));
-    setItems(order.items);
-    if (order.category) setCategory(order.category);
-    // Screenshot belanja online tanpa tanggal: pakai hari ini.
-    if (result.source === "online") setDate(today);
-    else setDate((current) => toLocalDateInputValue(order.date) || current);
+    const scanned = {
+      title: order.title,
+      amount: String(order.amount),
+      category: order.category,
+      // Screenshot belanja online tanpa tanggal: pakai hari ini.
+      date: (result.source !== "online" && toLocalDateInputValue(order.date)) || today,
+      items: order.items,
+    };
+    const merged = mergeScan({ title, amount, category, date, items }, scanned, autoFill);
+    fillForm(merged.values);
+    setAutoFill(scanned);
+    setKept(merged.kept);
   };
 
-  const finish = (message, warning) => {
-    onSaved(message, warning);
+  // Kolom yang tidak terbaca dari foto tetap memakai isian pengguna.
+  const applyScanValues = () => {
+    const current = { title, amount, category, date, items };
+    for (const field of kept) current[field] = autoFill[field];
+    fillForm(current);
+    setKept([]);
+  };
+
+  // Foto masuk R2 dulu; data baru dicatat bila fotonya benar-benar tersimpan.
+  const storePhoto = async () => {
+    if (!photo || guest) return "";
+    const key = await uploadReceipt(auth.currentUser, photo);
+    if (!key) {
+      throw new Error(PHOTO_FAILED);
+    }
+    return key;
+  };
+
+  const finish = (message) => {
+    onSaved(message);
     onClose();
   };
 
@@ -116,8 +167,12 @@ export default function QuickAddSheet({ onClose, onSaved }) {
     setErrorMsg("");
     try {
       await work();
-    } catch {
-      setErrorMsg("Gagal menyimpan transaksi. Silakan coba lagi.");
+    } catch (err) {
+      setErrorMsg(
+        err.message === PHOTO_FAILED ? PHOTO_FAILED : "Gagal menyimpan transaksi. Silakan coba lagi."
+      );
+      // Pesan error form ada di atas, tombol Simpan di bawah.
+      if (!reviewing) formRef.current?.scrollTo({ top: 0 });
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -142,11 +197,7 @@ export default function QuickAddSheet({ onClose, onSaved }) {
     }
     return save(async () => {
       // Foto diunggah sekali, dipakai semua pesanan.
-      // Foto milik tamu memang tidak disimpan, jadi tanpa peringatan.
-      const keptPhoto = isGuest(auth.currentUser) ? null : review.photo;
-      const receiptKey = keptPhoto
-        ? await uploadReceipt(auth.currentUser, keptPhoto)
-        : "";
+      const receiptKey = await storePhoto();
       for (const order of selected) {
         await addExpense({
           title: order.title.trim(),
@@ -157,9 +208,7 @@ export default function QuickAddSheet({ onClose, onSaved }) {
           receiptKey,
         });
       }
-      const lostPhoto = Boolean(keptPhoto && !receiptKey);
-      const message = `${selected.length} pengeluaran berhasil ditambahkan`;
-      finish(lostPhoto ? `${message}, tetapi foto struk tidak tersimpan.` : message, lostPhoto);
+      finish(`${selected.length} pengeluaran berhasil ditambahkan`);
     });
   };
 
@@ -183,23 +232,15 @@ export default function QuickAddSheet({ onClose, onSaved }) {
 
     return save(async () => {
       const payload = { title: title.trim(), amount: Number(amount), Date: date };
-      let lostPhoto = false;
       if (type === "expense") {
         payload.category = category;
         payload.items = cleanItems(items);
-        const keptPhoto = isGuest(auth.currentUser) ? null : photo;
-        payload.receiptKey = keptPhoto ? await uploadReceipt(auth.currentUser, keptPhoto) : "";
-        lostPhoto = Boolean(keptPhoto && !payload.receiptKey);
+        payload.receiptKey = await storePhoto();
         await addExpense(payload);
       } else {
         await addIncome(payload);
       }
-      finish(
-        lostPhoto
-          ? "Transaksi tersimpan, tetapi foto struk tidak tersimpan."
-          : "Transaksi berhasil disimpan",
-        lostPhoto
-      );
+      finish("Transaksi berhasil disimpan");
     });
   };
 
@@ -245,9 +286,9 @@ export default function QuickAddSheet({ onClose, onSaved }) {
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <form ref={formRef} onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {errorMsg && !reviewing && (
-            <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 p-3 text-xs font-medium text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50">
+            <div role="alert" className="rounded-xl bg-rose-50 dark:bg-rose-950/40 p-3 text-xs font-medium text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50">
               {errorMsg}
             </div>
           )}
@@ -282,33 +323,17 @@ export default function QuickAddSheet({ onClose, onSaved }) {
 
           {type === "expense" && (
             <ReceiptScanner
+              photo={photo}
+              onPhotoChange={handlePhotoChange}
               categories={categories.map((cat) => cat.name)}
               onScanned={handleScanned}
               onBusyChange={setScanning}
-              disabled={submitting || review !== null}
+              keptLabels={kept.map((field) => FIELD_LABELS[field])}
+              onUseScan={applyScanValues}
+              reviewing={reviewing}
+              guest={guest}
+              disabled={submitting}
             />
-          )}
-
-          {type === "expense" && shownPhoto && (
-            <div className="flex items-center gap-3">
-              <img
-                src={`data:image/jpeg;base64,${shownPhoto}`}
-                alt="Pratinjau foto struk"
-                className="h-20 w-16 rounded-lg border border-[#E4E6E1] dark:border-[#263530] object-cover"
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  reviewing
-                    ? setReview((current) => ({ ...current, photo: "" }))
-                    : setPhoto("")
-                }
-                disabled={submitting}
-                className="text-sm font-semibold text-rose-600 dark:text-rose-400 hover:underline disabled:opacity-60"
-              >
-                Hapus foto
-              </button>
-            </div>
           )}
 
           {reviewing ? (
@@ -328,6 +353,7 @@ export default function QuickAddSheet({ onClose, onSaved }) {
               onChange={(orders) => setReview((current) => ({ ...current, orders }))}
               onCancel={() => {
                 setReview(null);
+                setPhoto("");
                 setErrorMsg("");
               }}
               error={errorMsg}

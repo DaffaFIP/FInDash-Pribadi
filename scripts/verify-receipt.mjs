@@ -77,4 +77,26 @@ assert.equal(cleanItems([{ name: "Gula", qty: "500g" }])[0].qty, 1);
 assert.equal(parseAmount("5 000"), 5000);
 assert.equal(parseAmount("Rp 1 250 000"), 1250000);
 assert.equal(parseAmount("1,5 jt"), 0);
+
+// Hasil scan tidak menimpa isian tangan
+const { mergeScan } = await import("../src/utils/scanMerge.js");
+const blank = { title: "", amount: "", category: "", date: "2027-01-01", items: [] };
+const scanned = { title: "Indomaret", amount: "25000", category: "Makan", date: "2026-12-30", items: sabun };
+const auto = { date: "2027-01-01" };
+assert.deepEqual(mergeScan(blank, scanned, auto), { values: scanned, kept: [] });
+const typed = { ...blank, title: "Jajan", amount: "30000" };
+assert.deepEqual(mergeScan(typed, scanned, auto),
+  { values: { ...scanned, title: "Jajan", amount: "30000" }, kept: ["title", "amount"] });
+// Isian yang sama atau kolom yang tidak terbaca bukan perbedaan
+assert.deepEqual(mergeScan({ ...blank, amount: "25000", category: "Transport" }, { ...scanned, category: "" }, auto),
+  { values: { ...scanned, category: "Transport" }, kept: [] });
+// Ganti foto: isian dari scan sebelumnya boleh diganti
+const second = { title: "Alfamart", amount: "9000", category: "", date: "2027-01-01", items: [] };
+assert.deepEqual(mergeScan(scanned, second, scanned), { values: second, kept: [] });
+// Pembatalan diteruskan ke fetch
+globalThis.fetch = async (url, options) => { call = options; options.signal.throwIfAborted(); };
+const stopped = new AbortController();
+stopped.abort();
+await assert.rejects(scanReceipt(user, "x", [], stopped.signal), { name: "AbortError" });
+assert.ok(call.signal.aborted);
 console.log("verify-receipt OK");

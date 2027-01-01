@@ -33,13 +33,13 @@ const asTimeout = (err) => (err?.name === 'TimeoutError' ? new Error(TIMEOUT_MES
 
 const receiptUrl = (key) => `/api/receipts?key=${encodeURIComponent(key)}`
 
-export async function scanReceipt(user, image, categories) {
+export async function scanReceipt(user, image, categories, signal) {
   let res, data
   try {
     res = await api(user, '/api/scan-receipt', {
       method: 'POST',
       body: { image, categories },
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.any([AbortSignal.timeout(60000), ...(signal ? [signal] : [])]),
     })
     data = await res.json().catch((err) => {
       if (err?.name === 'TimeoutError') throw err
@@ -58,7 +58,7 @@ export async function uploadReceipt(user, image) {
     const res = await api(user, '/api/receipts', {
       method: 'POST',
       body: { image },
-      signal: AbortSignal.timeout(15000), // macet: lanjut simpan tanpa foto
+      signal: AbortSignal.timeout(15000),
     })
     if (!res.ok) return ''
     const { key } = await res.json()

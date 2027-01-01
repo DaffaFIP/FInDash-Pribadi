@@ -164,10 +164,22 @@ export function FirestoreProvider({ user, children }) {
     }
   }, [user]);
 
+  // Hapus foto di R2 bila tidak dipakai pengeluaran lain.
+  const releaseReceipt = useCallback((id, key) => {
+    const stillUsed = expensesRef.current.some(
+      (item) => item.id !== id && item.receiptKey === key
+    );
+    if (!stillUsed) return removeReceipt(user, key);
+  }, [user]);
+
   const addExpense = useCallback(async (data) => {
     const ref = doc(collection(db, "expense"));
-    setDoc(ref, { ...data, uid: user.uid, Date: new Date(data.Date) }).catch(reportError);
-  }, [user, reportError]);
+    setDoc(ref, { ...data, uid: user.uid, Date: new Date(data.Date) }).catch((error) => {
+      reportError(error);
+      // Data ditolak Firebase: fotonya jangan tertinggal di R2.
+      return releaseReceipt(ref.id, data.receiptKey);
+    });
+  }, [user, reportError, releaseReceipt]);
 
   const updateExpense = useCallback(async (id, data) => {
     const docData = { ...data, Date: new Date(data.Date) };
@@ -178,15 +190,10 @@ export function FirestoreProvider({ user, children }) {
   const deleteExpense = useCallback(async (id) => {
     const key = expensesRef.current.find((item) => item.id === id)?.receiptKey;
     deleteDoc(doc(db, "expense", id))
-      .then(() => {
-        // Hanya setelah data benar-benar terhapus, dan bila tak dipakai lagi.
-        const stillUsed = expensesRef.current.some(
-          (item) => item.id !== id && item.receiptKey === key
-        );
-        if (!stillUsed) return removeReceipt(user, key);
-      })
+      // Hanya setelah data benar-benar terhapus.
+      .then(() => releaseReceipt(id, key))
       .catch(reportError);
-  }, [user, reportError]);
+  }, [reportError, releaseReceipt]);
 
   const addIncome = useCallback(async (data) => {
     const ref = doc(collection(db, "income"));
