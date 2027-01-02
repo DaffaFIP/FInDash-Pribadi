@@ -1,6 +1,6 @@
 const { verifyFirebaseUser } = require("./_lib.js");
 const { saveReceipt, readReceipt, deleteReceipt, deleteAllReceipts } = require("./_storage.js");
-const { GUEST_UID } = require("./_guest.js");
+const { takeGuestQuota } = require("./_guest.js");
 
 const MAX_IMAGE_CHARS = 4_000_000;
 
@@ -14,7 +14,6 @@ async function handler(req, res) {
         if (!uid) return res.status(401).json({ error: "Unauthorized" });
 
         if (req.method === "POST") {
-            if (uid === GUEST_UID) return res.status(403).json({ error: "Foto struk tidak disimpan untuk akun demo." });
             const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
             const { image } = body;
             if (!image || typeof image !== "string") return res.status(400).json({ error: "Gambar wajib diisi" });
@@ -23,6 +22,10 @@ async function handler(req, res) {
             // Hanya JPEG (diawali FF D8 FF).
             if (buffer[0] !== 0xff || buffer[1] !== 0xd8 || buffer[2] !== 0xff) {
                 return res.status(400).json({ error: "Gambar harus JPEG" });
+            }
+            // Akun demo dipakai bersama, jadi unggahannya dibatasi per hari.
+            if (!(await takeGuestQuota(uid, undefined, undefined, "appConfig/guestUploadQuota"))) {
+                return res.status(429).json({ error: "Jatah unggah foto demo hari ini sudah habis. Coba lagi besok." });
             }
             const key = await saveReceipt(uid, buffer);
             if (!key) return res.status(501).json({ error: "Penyimpanan foto belum tersedia" });

@@ -72,12 +72,12 @@ async function seedIfEmpty(db, now) {
 }
 
 // false = permintaan AI ditolak. Gagal mencatat juga false, supaya jatah tidak bisa dilewati.
-async function takeGuestQuota(uid, db = getDb(), now = new Date()) {
+async function takeGuestQuota(uid, db = getDb(), now = new Date(), docPath = "appConfig/guestQuota") {
     if (uid !== GUEST_UID) return true;
     if (!db) return false;
     let timer;
     try {
-        const ref = db.doc("appConfig/guestQuota");
+        const ref = db.doc(docPath);
         const date = todayWIB(now);
         const timeout = new Promise((_, reject) => {
             timer = setTimeout(() => reject(new Error("timeout")), QUOTA_TIMEOUT_MS);

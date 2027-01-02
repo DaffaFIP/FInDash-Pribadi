@@ -190,9 +190,21 @@ const run = async (fn, body) => {
 const hello = [{ role: "user", content: "halo" }];
 try {
   console.error = () => {};
-  const photo = await run(receipts, { image: "AAAA" });
-  assert.equal(photo.code, 403);
-  assert.deepEqual(photo.body, { error: "Foto struk tidak disimpan untuk akun demo." });
+  // guest boleh menyimpan foto, dengan jatah unggah harian sendiri.
+  // VERCEL tanpa env R2 = 501, jadi tes tidak menulis file apa pun.
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0x00]).toString("base64");
+  const r2Vars = ["CLOUDFLARE_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"];
+  for (const name of r2Vars) delete process.env[name];
+  process.env.VERCEL = "1";
+  assert.equal((await run(receipts, { image: jpeg })).code, 501);
+  assert.equal((await quota.doc("appConfig/guestUploadQuota").get()).data().count, 1);
+  await quota.runTransaction((tx) => tx.set(quota.doc("appConfig/guestUploadQuota"), { date: todayWIB(new Date()), count: 20 }));
+  const denied = await run(receipts, { image: jpeg });
+  assert.equal(denied.code, 429);
+  assert.deepEqual(denied.body, { error: "Jatah unggah foto demo hari ini sudah habis. Coba lagi besok." });
+  delete process.env.VERCEL;
+  quota = fakeDb();
+  quotaReads = 0;
 
   // ditolak validasi = jatah tidak dibaca
   assert.equal((await run(scan, {})).code, 400);

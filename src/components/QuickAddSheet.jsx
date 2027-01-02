@@ -148,7 +148,7 @@ export default function QuickAddSheet({ onClose, onSaved }) {
 
   // Foto masuk R2 dulu; data baru dicatat bila fotonya benar-benar tersimpan.
   const storePhoto = async () => {
-    if (!photo || guest) return "";
+    if (!photo) return "";
     const key = await uploadReceipt(auth.currentUser, photo);
     if (!key) {
       throw new Error(PHOTO_FAILED);

@@ -278,7 +278,7 @@ Authentication is powered by **Firebase Authentication** with two sign-in method
 
 ### Test User (Demo Account)
 
-The **Masuk sebagai Test User** button on the login page is enabled by the `test_email` environment variable (together with `FIREBASE_SERVICE_ACCOUNT`). Every visitor shares one demo account, limited to 20 AI requests per day across chat and receipt scanning (a single chat question can use several, up to 5), and receipt photos are not stored. To cut off existing guests, disable the `findash-guest` user in Firebase Authentication.
+The **Masuk sebagai Test User** button on the login page is enabled by the `test_email` environment variable (together with `FIREBASE_SERVICE_ACCOUNT`). Every visitor shares one demo account, limited to 20 AI requests per day across chat and receipt scanning (a single chat question can use several, up to 5), and up to 20 receipt photos can be saved per day. Saved photos are visible to every visitor of the demo account and are removed only when their transaction is deleted. To cut off existing guests, disable the `findash-guest` user in Firebase Authentication.
 
 Demo: _(isi link demo)_
 

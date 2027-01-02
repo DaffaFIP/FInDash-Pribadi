@@ -180,7 +180,7 @@ export default function ReceiptScanner({
         )}
         {guest && (
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-            Akun demo: foto hanya dibaca, tidak disimpan.
+            Akun demo dipakai bersama: foto yang disimpan bisa dilihat pengunjung lain.
           </p>
         )}
 
